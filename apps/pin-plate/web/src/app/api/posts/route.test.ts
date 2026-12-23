@@ -28,6 +28,10 @@ const {
   mockSelectEqUserId,
   mockSelectMaybeSingle,
   mockSelectOrder,
+  mockPlaceSelect,
+  mockPlaceEqId,
+  mockPlaceEqUserId,
+  mockPlaceMaybeSingle,
 } = vi.hoisted(() => ({
   mockGetUser: vi.fn(),
   mockFrom: vi.fn(),
@@ -43,9 +47,14 @@ const {
   mockSelectEqUserId: vi.fn(),
   mockSelectMaybeSingle: vi.fn(),
   mockSelectOrder: vi.fn(),
+  mockPlaceSelect: vi.fn(),
+  mockPlaceEqId: vi.fn(),
+  mockPlaceEqUserId: vi.fn(),
+  mockPlaceMaybeSingle: vi.fn(),
 }));
 
 const TEST_IMAGE_ORIGIN = 'https://image.test';
+const TEST_PLACE_ID = '11111111-1111-4111-8111-111111111111';
 
 const makeRequest = (body: unknown) =>
   new Request('http://localhost/api/posts', {
@@ -68,7 +77,7 @@ const createPostPayload = (overrides?: Record<string, unknown>) => ({
   lng: 127,
   kakao_place_id: 'kakao-1',
   user_id: 'user-1',
-  place_id: 'place-1',
+  place_id: TEST_PLACE_ID,
   ...overrides,
 });
 
@@ -91,7 +100,22 @@ beforeEach(() => {
   mockUpdateEqUserId.mockReturnValue({ select: mockUpdateSelect });
   mockUpdateEqId.mockReturnValue({ eq: mockUpdateEqUserId });
   mockUpdate.mockReturnValue({ eq: mockUpdateEqId });
-  mockFrom.mockReturnValue({ insert: mockInsert, update: mockUpdate });
+  mockPlaceMaybeSingle.mockResolvedValue({
+    data: {
+      id: TEST_PLACE_ID,
+      kakao_place_id: 'kakao-1',
+      status: 'visited',
+    },
+    error: null,
+  });
+  mockPlaceEqUserId.mockReturnValue({ maybeSingle: mockPlaceMaybeSingle });
+  mockPlaceEqId.mockReturnValue({ eq: mockPlaceEqUserId });
+  mockPlaceSelect.mockReturnValue({ eq: mockPlaceEqId });
+  mockFrom.mockImplementation((table: string) =>
+    table === 'places'
+      ? { select: mockPlaceSelect }
+      : { insert: mockInsert, update: mockUpdate },
+  );
   mockCreateClient.mockResolvedValue({
     auth: { getUser: mockGetUser },
   } as never);
@@ -102,6 +126,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -189,6 +214,7 @@ describe('POST /api/posts', () => {
       expect.objectContaining({
         image_urls: [`${TEST_IMAGE_ORIGIN}/uploads/users/user-1/photo.webp`],
         user_id: 'user-1',
+        visited_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       }),
     );
     expect(mockInsert).toHaveBeenCalledWith(
@@ -223,6 +249,32 @@ describe('POST /api/posts', () => {
     expect(response.status).toBe(403);
     expect(mockInsert).not.toHaveBeenCalled();
   });
+
+  it('returns 404 for a submitted place id that the user does not own', async () => {
+    mockAuthenticatedUser({ id: 'user-1' });
+    mockPlaceMaybeSingle.mockResolvedValue({ data: null, error: null });
+
+    const response = await POST(makeRequest(createPostPayload()) as never);
+
+    expect(response.status).toBe(404);
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 when the owned place has a different Kakao place id', async () => {
+    mockAuthenticatedUser({ id: 'user-1' });
+    mockPlaceMaybeSingle.mockResolvedValue({
+      data: {
+        id: TEST_PLACE_ID,
+        kakao_place_id: 'different-kakao-id',
+      },
+      error: null,
+    });
+
+    const response = await POST(makeRequest(createPostPayload()) as never);
+
+    expect(response.status).toBe(400);
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
 });
 
 describe('PATCH /api/posts', () => {
@@ -244,7 +296,28 @@ describe('PATCH /api/posts', () => {
         image_urls: [`${TEST_IMAGE_ORIGIN}/uploads/users/user-1/updated.webp`],
       }),
     );
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.not.objectContaining({ visited_on: expect.anything() }),
+    );
     expect(mockUpdateEqId).toHaveBeenCalledWith('id', 1);
     expect(mockUpdateEqUserId).toHaveBeenCalledWith('user_id', 'user-1');
+  });
+
+  it('updates visited_on only when PATCH explicitly includes it', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-14T15:00:00.000Z'));
+    mockAuthenticatedUser({ id: 'user-1' });
+
+    const response = await PATCH(
+      makeRequest({
+        id: 1,
+        payload: createPostPayload({ visited_on: '2026-09-15' }),
+      }) as never,
+    );
+
+    expect(response.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ visited_on: '2026-09-15' }),
+    );
   });
 });

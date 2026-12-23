@@ -27,7 +27,10 @@ export interface CreatePlacePayload {
 }
 
 export interface PlaceWithStats extends Place {
-  posts: Pick<Post, 'id' | 'rating' | 'image_urls' | 'created_at'>[];
+  posts: Pick<
+    Post,
+    'id' | 'rating' | 'image_urls' | 'visited_on' | 'created_at'
+  >[];
   visit_count: number;
   avg_rating: number | null;
   last_visited_at: string | null;

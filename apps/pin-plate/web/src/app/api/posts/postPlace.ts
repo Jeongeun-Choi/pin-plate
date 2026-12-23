@@ -6,6 +6,14 @@ type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 interface PlaceReference {
   id: string;
   status?: string | null;
+  kakao_place_id?: string | null;
+}
+
+export class PostPlaceResolutionError extends Error {
+  constructor(public readonly reason: 'not_found' | 'kakao_place_id_mismatch') {
+    super(reason);
+    this.name = 'PostPlaceResolutionError';
+  }
 }
 
 const findPlaceByKakaoId = async (
@@ -15,9 +23,26 @@ const findPlaceByKakaoId = async (
 ): Promise<PlaceReference | null> => {
   const { data, error } = await supabase
     .from('places')
-    .select('id, status')
+    .select('id, status, kakao_place_id')
     .eq('user_id', userId)
     .eq('kakao_place_id', kakaoPlaceId)
+    .maybeSingle();
+
+  if (error) throw error;
+
+  return data as PlaceReference | null;
+};
+
+const findOwnedPlaceById = async (
+  supabase: SupabaseServerClient,
+  userId: string,
+  placeId: string,
+): Promise<PlaceReference | null> => {
+  const { data, error } = await supabase
+    .from('places')
+    .select('id, status, kakao_place_id')
+    .eq('id', placeId)
+    .eq('user_id', userId)
     .maybeSingle();
 
   if (error) throw error;
@@ -55,7 +80,23 @@ export const resolvePostPlaceId = async (
   payload: IncomingPostPayload,
   userId: string,
 ): Promise<string> => {
-  if (payload.place_id) return payload.place_id;
+  if (payload.place_id) {
+    const submittedPlace = await findOwnedPlaceById(
+      supabase,
+      userId,
+      payload.place_id,
+    );
+
+    if (!submittedPlace) {
+      throw new PostPlaceResolutionError('not_found');
+    }
+
+    if (submittedPlace.kakao_place_id !== payload.kakao_place_id) {
+      throw new PostPlaceResolutionError('kakao_place_id_mismatch');
+    }
+
+    return submittedPlace.id;
+  }
 
   const existingPlace = await findPlaceByKakaoId(
     supabase,

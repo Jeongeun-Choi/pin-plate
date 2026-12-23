@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updatePost } from '../api/updatePost';
 import { postKeys } from '../postKeys';
+import { placeKeys } from '@/features/place/placeKeys';
 
 export const useUpdatePost = (onSuccess?: () => void) => {
   const queryClient = useQueryClient();
@@ -13,6 +14,7 @@ export const useUpdatePost = (onSuccess?: () => void) => {
       queryClient.invalidateQueries({
         queryKey: [...postKeys.all, 'by-place'],
       });
+      queryClient.invalidateQueries({ queryKey: placeKeys.all });
       onSuccess?.();
     },
   });

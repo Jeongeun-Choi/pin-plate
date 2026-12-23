@@ -7,11 +7,16 @@ const PLACE_ID = 'google-place-crud-1';
 const PLACE_NAME = '성수 CRUD 식당';
 const PLACE_ADDRESS = '서울 성동구 CRUD로 1';
 const CREATED_POST_ID = 2026;
+const PLACE_UUID = '11111111-1111-4111-8111-111111111111';
+const INITIAL_VISITED_ON = '2026-07-14';
+const UPDATED_VISITED_ON = '2026-07-15';
 
 interface PostFixture {
   id: number;
+  place_id: string;
   content: string;
-  rating: number;
+  rating: number | null;
+  visited_on: string;
   image_urls: string[];
   image_keys?: string[];
   place_name: string;
@@ -36,12 +41,16 @@ interface PlaceFixture {
   tags: string[];
   created_at: string;
   updated_at: string;
-  posts: Pick<PostFixture, 'id' | 'rating' | 'image_urls' | 'created_at'>[];
+  posts: Pick<
+    PostFixture,
+    'id' | 'rating' | 'image_urls' | 'visited_on' | 'created_at'
+  >[];
 }
 
 interface PostPayload {
   content: string;
   rating: number;
+  visited_on: string;
   image_urls: string[];
   image_keys?: string[];
   place_name: string;
@@ -104,10 +113,16 @@ const createPlaceFromPosts = (
 ): PlaceFixture[] => {
   if (posts.length === 0) return [];
 
-  const latestPost = posts[0];
+  const sortedPosts = [...posts].sort((leftPost, rightPost) => {
+    const dateComparison = rightPost.visited_on.localeCompare(
+      leftPost.visited_on,
+    );
+    return dateComparison !== 0 ? dateComparison : rightPost.id - leftPost.id;
+  });
+  const latestPost = sortedPosts[0];
   return [
     {
-      id: 'place-crud-1',
+      id: PLACE_UUID,
       user_id: userId,
       kakao_place_id: latestPost.kakao_place_id,
       place_name: latestPost.place_name,
@@ -118,10 +133,11 @@ const createPlaceFromPosts = (
       tags: [],
       created_at: latestPost.created_at,
       updated_at: latestPost.created_at,
-      posts: posts.map((post) => ({
+      posts: sortedPosts.map((post) => ({
         id: post.id,
         rating: post.rating,
         image_urls: post.image_urls,
+        visited_on: post.visited_on,
         created_at: post.created_at,
       })),
     },
@@ -241,6 +257,7 @@ const mockAppApi = async (page: Page, state: CrudState) => {
       const createdPost: PostFixture = {
         ...payload,
         id: CREATED_POST_ID,
+        place_id: PLACE_UUID,
         created_at: '2026-07-16T09:00:00.000Z',
       };
       state.posts = [createdPost];
@@ -274,6 +291,21 @@ const mockAppApi = async (page: Page, state: CrudState) => {
     }
 
     await respondJson(route, { error: 'unsupported_method' }, 405);
+  });
+
+  await page.route(`**/api/places/${PLACE_UUID}/visits?**`, async (route) => {
+    const sortedPosts = [...state.posts].sort((leftPost, rightPost) => {
+      const dateComparison = rightPost.visited_on.localeCompare(
+        leftPost.visited_on,
+      );
+      return dateComparison !== 0 ? dateComparison : rightPost.id - leftPost.id;
+    });
+
+    await respondJson(route, {
+      items: sortedPosts,
+      totalCount: sortedPosts.length,
+      nextCursor: null,
+    });
   });
 };
 
@@ -359,6 +391,7 @@ test.describe('post CRUD', () => {
     await expect(page.getByText('선택된 장소')).toBeVisible();
 
     await setRating(page, 5);
+    await page.getByLabel('방문일').fill(INITIAL_VISITED_ON);
     await page
       .getByPlaceholder('맛, 서비스, 분위기는 어땠나요?')
       .fill('처음 남긴 CRUD 기록');
@@ -368,6 +401,7 @@ test.describe('post CRUD', () => {
     expect(state.createPayloads[0]).toMatchObject({
       content: '처음 남긴 CRUD 기록',
       rating: 5,
+      visited_on: INITIAL_VISITED_ON,
       place_name: PLACE_NAME,
       address: PLACE_ADDRESS,
       kakao_place_id: PLACE_ID,
@@ -384,6 +418,12 @@ test.describe('post CRUD', () => {
     await expect(page.getByRole('heading', { name: PLACE_NAME })).toBeVisible();
     const createdPostPanel = getCreatedPostPanel(page);
     await expect(createdPostPanel).toBeVisible();
+    await expect(createdPostPanel).toBeFocused();
+    await expect(
+      createdPostPanel.getByRole('heading', {
+        name: `1번째 방문 · 2026년 7월 14일`,
+      }),
+    ).toBeVisible();
     await expect(
       createdPostPanel.getByText('처음 남긴 CRUD 기록'),
     ).toBeVisible();
@@ -395,6 +435,7 @@ test.describe('post CRUD', () => {
     ).toBeVisible();
 
     await page.locator('textarea').fill('수정된 CRUD 기록');
+    await page.getByLabel('방문일').fill(UPDATED_VISITED_ON);
     await page.getByRole('button', { name: '완료' }).click();
 
     await expect.poll(() => state.updateRequests.length).toBe(1);
@@ -403,6 +444,7 @@ test.describe('post CRUD', () => {
       payload: {
         content: '수정된 CRUD 기록',
         rating: 5,
+        visited_on: UPDATED_VISITED_ON,
         place_name: PLACE_NAME,
         user_id: state.userId,
       },

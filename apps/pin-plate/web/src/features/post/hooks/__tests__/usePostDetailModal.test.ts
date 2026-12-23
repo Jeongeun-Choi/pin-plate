@@ -1,18 +1,23 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { usePostDetailModal } from '../usePostDetailModal';
-import { Post } from '../../types/post';
+import type { Post } from '../../types/post';
 
 const mockBack = vi.fn();
 const mockDeletePost = vi.fn();
 const mockConfirm = vi.fn();
 const mockFetchNextPage = vi.fn();
+const mockUsePost = vi.hoisted(() => vi.fn());
+const mockUsePostsByPlace = vi.hoisted(() => vi.fn());
+const mockUseLegacyPostsByKakaoPlace = vi.hoisted(() => vi.fn());
 
 function createPost(overrides?: Partial<Post>): Post {
   return {
     id: 1,
+    place_id: '5d4e6b18-1e37-4c4f-98de-6a43cd0541fa',
     content: '좋았어요',
     rating: 5,
+    visited_on: '2026-01-01',
     image_urls: [],
     place_name: '테스트 장소',
     address: '서울시 강남구',
@@ -33,39 +38,15 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('../usePost', () => ({
-  usePost: () => ({
-    data: createPost({
-      id: 1,
-      kakao_place_id: 'place-1',
-      place_name: '테스트 장소',
-    }),
-  }),
-}));
-
-vi.mock('../usePosts', () => ({
-  usePosts: () => ({
-    data: [
-      createPost({ id: 1, kakao_place_id: 'place-1' }),
-      createPost({ id: 2, kakao_place_id: 'place-1' }),
-      createPost({ id: 3, kakao_place_id: 'place-2' }),
-    ],
-  }),
+  usePost: mockUsePost,
 }));
 
 vi.mock('../usePostsByPlace', () => ({
-  usePostsByPlace: () => ({
-    data: {
-      pages: [
-        [
-          createPost({ id: 1, kakao_place_id: 'place-1' }),
-          createPost({ id: 2, kakao_place_id: 'place-1' }),
-        ],
-      ],
-    },
-    fetchNextPage: mockFetchNextPage,
-    hasNextPage: false,
-    isFetchingNextPage: false,
-  }),
+  usePostsByPlace: mockUsePostsByPlace,
+}));
+
+vi.mock('../useLegacyPostsByKakaoPlace', () => ({
+  useLegacyPostsByKakaoPlace: mockUseLegacyPostsByKakaoPlace,
 }));
 
 vi.mock('../useDeletePost', () => ({
@@ -81,6 +62,42 @@ describe('usePostDetailModal', () => {
     mockConfirm.mockReset();
     mockFetchNextPage.mockReset();
     vi.stubGlobal('confirm', mockConfirm);
+    mockUsePost.mockReturnValue({
+      data: createPost({
+        id: 1,
+        kakao_place_id: 'place-1',
+        place_name: '테스트 장소',
+      }),
+    });
+    mockUsePostsByPlace.mockReturnValue({
+      data: {
+        pages: [
+          {
+            items: [
+              createPost({
+                id: 2,
+                kakao_place_id: 'place-1',
+                visited_on: '2026-02-01',
+              }),
+              createPost({ id: 1, kakao_place_id: 'place-1' }),
+            ],
+            totalCount: 2,
+            nextCursor: null,
+          },
+        ],
+      },
+      fetchNextPage: mockFetchNextPage,
+      hasNextPage: false,
+      isFetchingNextPage: false,
+      isPending: false,
+    });
+    mockUseLegacyPostsByKakaoPlace.mockReturnValue({
+      data: undefined,
+      fetchNextPage: vi.fn(),
+      hasNextPage: false,
+      isFetchingNextPage: false,
+      isPending: false,
+    });
   });
 
   it('장소 이름, 방문 횟수, 방문 기록 목록을 반환한다', () => {
@@ -89,8 +106,9 @@ describe('usePostDetailModal', () => {
     expect(result.current.placeName).toBe('테스트 장소');
     expect(result.current.visitCount).toBe(2);
     expect(result.current.allReviews.map((review) => review.id)).toEqual([
-      1, 2,
+      2, 1,
     ]);
+    expect(result.current.visitComparisonSummary?.daysSincePrevious).toBe(31);
   });
 
   it('편집 상태를 전환한다', () => {
@@ -109,6 +127,34 @@ describe('usePostDetailModal', () => {
 
     expect(result.current.isEditing).toBe(false);
     expect(result.current.editingPost).toBeNull();
+  });
+
+  it('UUID가 없는 레거시 기록은 순번과 비교 요약 없이 유지한다', () => {
+    mockUsePost.mockReturnValue({
+      data: createPost({ id: 1, place_id: null }),
+    });
+    mockUseLegacyPostsByKakaoPlace.mockReturnValue({
+      data: {
+        pages: [
+          [
+            createPost({ id: 2, place_id: null }),
+            createPost({ id: 1, place_id: null }),
+          ],
+        ],
+      },
+      fetchNextPage: vi.fn(),
+      hasNextPage: false,
+      isFetchingNextPage: false,
+      isPending: false,
+    });
+
+    const { result } = renderHook(() => usePostDetailModal('1'));
+
+    expect(result.current.visitCount).toBeNull();
+    expect(result.current.visitComparisonSummary).toBeNull();
+    expect(result.current.allReviews.map((review) => review.id)).toEqual([
+      2, 1,
+    ]);
   });
 
   it('현재 상세 기준 게시글을 삭제하면 삭제 성공 후 뒤로 이동한다', () => {

@@ -13,14 +13,21 @@ vi.mock('@/utils/supabase/admin', () => ({
 const mockCreateClient = vi.mocked(createClient);
 const mockCreateAdminClient = vi.mocked(createAdminClient);
 
-const { mockGetUser, mockFrom, mockSelect, mockEqUserId, mockOrder } =
-  vi.hoisted(() => ({
-    mockGetUser: vi.fn(),
-    mockFrom: vi.fn(),
-    mockSelect: vi.fn(),
-    mockEqUserId: vi.fn(),
-    mockOrder: vi.fn(),
-  }));
+const {
+  mockGetUser,
+  mockFrom,
+  mockSelect,
+  mockEqUserId,
+  mockEqPostUserId,
+  mockOrder,
+} = vi.hoisted(() => ({
+  mockGetUser: vi.fn(),
+  mockFrom: vi.fn(),
+  mockSelect: vi.fn(),
+  mockEqUserId: vi.fn(),
+  mockEqPostUserId: vi.fn(),
+  mockOrder: vi.fn(),
+}));
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -42,13 +49,20 @@ describe('GET /api/places', () => {
           id: 'place-1',
           user_id: 'better-user-1',
           posts: [
-            { id: 1, rating: 5, image_urls: [], created_at: '2026-01-01' },
+            {
+              id: 1,
+              rating: 5,
+              image_urls: [],
+              visited_on: '2026-01-01',
+              created_at: '2026-01-02T00:00:00.000Z',
+            },
           ],
         },
       ],
       error: null,
     });
-    mockEqUserId.mockReturnValue({ order: mockOrder });
+    mockEqPostUserId.mockReturnValue({ order: mockOrder });
+    mockEqUserId.mockReturnValue({ eq: mockEqPostUserId });
     mockSelect.mockReturnValue({ eq: mockEqUserId });
     mockFrom.mockReturnValue({ select: mockSelect });
     mockCreateClient.mockResolvedValue({
@@ -68,11 +82,16 @@ describe('GET /api/places', () => {
     expect(response.status).toBe(200);
     expect(mockFrom).toHaveBeenCalledWith('places');
     expect(mockEqUserId).toHaveBeenCalledWith('user_id', 'better-user-1');
+    expect(mockEqPostUserId).toHaveBeenCalledWith(
+      'posts.user_id',
+      'better-user-1',
+    );
     expect(data[0]).toMatchObject({
       id: 'place-1',
       user_id: 'better-user-1',
       visit_count: 1,
       avg_rating: 5,
+      last_visited_at: '2026-01-01',
     });
   });
 });

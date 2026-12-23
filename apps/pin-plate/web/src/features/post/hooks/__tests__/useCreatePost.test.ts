@@ -20,6 +20,7 @@ const createPostPayload = (): CreatePostPayload => ({
   place_id: 'place-1',
   content: '맛있어요',
   rating: 4,
+  visited_on: '2026-09-14',
   image_urls: [],
   image_keys: [],
   place_name: '검색한 맛집',

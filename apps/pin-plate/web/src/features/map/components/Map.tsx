@@ -232,13 +232,7 @@ export const Map = () => {
               place.status === 'visited' && place.avg_rating != null
                 ? vars.colors.primary.textSoft
                 : undefined;
-            const latestPostId = [...place.posts]
-              .sort(
-                (a, b) =>
-                  new Date(b.created_at).getTime() -
-                  new Date(a.created_at).getTime(),
-              )
-              .at(0)?.id;
+            const latestPostId = place.posts[0]?.id;
 
             const handlePlaceMarkerClick = (e: google.maps.MapMouseEvent) => {
               if (latestPostId) {

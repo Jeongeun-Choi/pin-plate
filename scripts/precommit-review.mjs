@@ -5,9 +5,18 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const REVIEW_DIR_NAME = 'codex-review';
+const REVIEW_DIR_NAME = 'claude-review';
 const STAGED_PATCH_FILE_NAME = 'staged.patch';
 const APPROVAL_FILE_NAME = 'approved.json';
+const VERDICT_PREFIX = 'REVIEW_VERDICT:';
+const REVIEW_TIMEOUT_MS = 10 * 60 * 1000;
+
+const getVerdict = (reviewOutput) => {
+  const lastLine = reviewOutput.trim().split('\n').at(-1)?.trim() ?? '';
+  const match = lastLine.match(/^REVIEW_VERDICT:\s*(PASS|FAIL)$/);
+
+  return match ? match[1] : null;
+};
 
 const runGit = (args, options = {}) => {
   const result = spawnSync('git', args, {
@@ -17,7 +26,9 @@ const runGit = (args, options = {}) => {
 
   if (result.status !== 0) {
     const details = result.stderr.trim() || result.stdout.trim();
-    throw new Error(`git ${args.join(' ')} failed${details ? `: ${details}` : ''}`);
+    throw new Error(
+      `git ${args.join(' ')} failed${details ? `: ${details}` : ''}`,
+    );
   }
 
   return result.stdout;
@@ -57,7 +68,7 @@ const checkApproval = () => {
   const stagedDiff = getStagedDiff();
 
   if (!hasStagedChanges(stagedDiff)) {
-    console.log('No staged changes. Skipping Codex pre-commit review gate.');
+    console.log('No staged changes. Skipping Claude pre-commit review gate.');
     return;
   }
 
@@ -66,13 +77,13 @@ const checkApproval = () => {
   const approval = readApproval(approvalPath);
 
   if (approval?.fingerprint === currentFingerprint) {
-    console.log(`Codex pre-commit review approved at ${approval.reviewedAt}.`);
+    console.log(`Claude pre-commit review approved at ${approval.reviewedAt}.`);
     return;
   }
 
   console.error(
     [
-      'Codex pre-commit review is required for the staged changes.',
+      'Claude pre-commit review is required for the staged changes.',
       '',
       'Run:',
       '  pnpm review:precommit',
@@ -105,21 +116,39 @@ const runReview = () => {
     '버그, 보안, 타입 안정성, 테스트 누락, 프로젝트 규칙 위반을 우선순위로 봐주세요.',
     '특히 Pin Plate 인증 가드레일을 깨는 변경이 없는지 확인해주세요.',
     '한국어로 findings-first 형식으로 답변해주세요.',
+    '커밋을 막아야 할 버그·보안 문제·인증 가드레일 위반이 있으면 FAIL, 없으면 PASS로 판정해주세요.',
+    `응답의 마지막 줄은 반드시 "${VERDICT_PREFIX} PASS" 또는 "${VERDICT_PREFIX} FAIL" 중 하나만 적어주세요.`,
     '',
     '```diff',
     stagedDiff,
     '```',
   ].join('\n');
 
-  const reviewResult = spawnSync(
-    'codex',
-    ['review', '--title', 'Pre-commit staged diff review', '-'],
-    {
-      encoding: 'utf8',
-      input: reviewPrompt,
-      maxBuffer: 1024 * 1024 * 100,
-    },
-  );
+  const claudeArgs = [
+    '-p',
+    '--tools',
+    '',
+    '--strict-mcp-config',
+    '--no-session-persistence',
+    '--output-format',
+    'text',
+  ];
+
+  if (process.env.PRECOMMIT_REVIEW_MODEL) {
+    claudeArgs.push('--model', process.env.PRECOMMIT_REVIEW_MODEL);
+  }
+
+  const reviewResult = spawnSync('claude', claudeArgs, {
+    encoding: 'utf8',
+    input: reviewPrompt,
+    maxBuffer: 1024 * 1024 * 100,
+    timeout: REVIEW_TIMEOUT_MS,
+  });
+
+  if (reviewResult.error) {
+    console.error(`Failed to run claude CLI: ${reviewResult.error.message}`);
+    process.exit(1);
+  }
 
   if (reviewResult.stdout) {
     process.stdout.write(reviewResult.stdout);
@@ -133,15 +162,15 @@ const runReview = () => {
     process.exit(reviewResult.status ?? 1);
   }
 
-  const hasReviewFindings = /^Review comment:|^Full review comments:/m.test(
-    reviewResult.stdout,
-  );
+  const verdict = getVerdict(reviewResult.stdout);
 
-  if (hasReviewFindings) {
+  if (verdict !== 'PASS') {
     console.error(
       [
         '',
-        'Codex review reported actionable findings.',
+        verdict === 'FAIL'
+          ? 'Claude review reported actionable findings.'
+          : 'Claude review did not return a verdict line.',
         'Resolve the review findings, stage the updated diff, and run pnpm review:precommit again.',
       ].join('\n'),
     );
@@ -161,7 +190,7 @@ const runReview = () => {
     )}\n`,
   );
 
-  console.log('Codex pre-commit review recorded for the current staged diff.');
+  console.log('Claude pre-commit review recorded for the current staged diff.');
 };
 
 if (process.argv.includes('--check')) {

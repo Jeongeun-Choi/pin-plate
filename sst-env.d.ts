@@ -14,6 +14,10 @@ declare module "sst" {
       "type": "sst.sst.Secret"
       "value": string
     }
+    "CloudflareZoneId": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
     "GithubOwner": {
       "type": "sst.sst.Secret"
       "value": string
@@ -23,6 +27,18 @@ declare module "sst" {
       "value": string
     }
     "GithubToken": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
+    "GoogleMapsApiKey": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
+    "GoogleMapsBrowserApiKey": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
+    "GoogleMapsMapId": {
       "type": "sst.sst.Secret"
       "value": string
     }
@@ -46,7 +62,19 @@ declare module "sst" {
       "type": "sst.sst.Secret"
       "value": string
     }
+    "SentryAuthToken": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
+    "SentryDsn": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
     "SupabaseApiKey": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
+    "SupabaseSecretKey": {
       "type": "sst.sst.Secret"
       "value": string
     }
@@ -60,7 +88,6 @@ declare module "sst" {
     }
   }
 }
-/// <reference path="sst-env.d.ts" />
 
 import "sst"
 export {}

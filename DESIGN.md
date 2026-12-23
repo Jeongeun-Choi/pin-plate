@@ -1,7 +1,7 @@
 ---
 version: "alpha"
 name: "Pin Plate Warm Personal Map"
-description: "A warm, map-first design system for a Korean personal place archive where guest writing feels native, not downgraded."
+description: "A warm, map-first design system for an authenticated Korean personal place archive with public read-only share pages."
 colors:
   primary: "#ffa07a"
   primary-hover: "#ff8c69"
@@ -130,8 +130,6 @@ Pin Plate는 맛집과 카페, 가보고 싶은 장소를 지도 위에 저장�
 
 이 문서는 [google-labs-code/design.md](https://github.com/google-labs-code/design.md)의 구조를 따른다. 상단 YAML front matter는 에이전트와 도구가 읽는 기준 토큰이고, 아래 Markdown은 그 토큰을 어떻게 해석하고 적용할지 설명하는 제품 디자인 원칙이다.
 
-가장 중요한 제품 제약은 비로그인 사용자도 글 작성과 사진 업로드를 시작할 수 있어야 한다는 점이다. 게스트 작성은 별도의 낮은 등급 경험이 아니라 같은 장소 기록 경험이며, 저장 위치와 동기화 범위만 다르다. 로그인 유도는 작성 차단이 아니라 기록 보존 제안처럼 느껴져야 한다.
-
 ## Colors
 
 색상은 `packages/ui/src/styles/vars.css.ts`의 Vanilla Extract 토큰을 기준으로 한다. 새 UI에서 색상을 직접 하드코딩하지 말고, 필요한 경우 의미 기반 토큰을 먼저 추가한다.
@@ -188,11 +186,11 @@ Pin Plate는 맛집과 카페, 가보고 싶은 장소를 지도 위에 저장�
 
 **Place cards:** 사진, 장소명, 상태/별점, 위치, 메모 요약, 날짜 순서로 읽히게 한다. 카드 전체가 이동이면 링크, 상태 변경이면 버튼처럼 semantic HTML을 맞춘다.
 
-**Forms:** 모든 입력에는 label을 연결한다. placeholder는 label 대체물이 아니다. 작성/수정 UI는 로그인 글과 게스트 글이 같은 제품 엔티티처럼 보이게 유지하고, `guest` 같은 저장소 구분을 사용자에게 노출하지 않는다.
+**Forms:** 모든 입력에는 label을 연결한다. placeholder는 label 대체물이 아니다. 작성/수정 UI는 인증된 사용자에게만 제공하고, 인증이 필요한 동작은 보호된 라우트와 서버 권한 검증을 함께 적용한다.
 
 **Map controls:** 지도 위 컨트롤은 작고 명확해야 한다. 아이콘 버튼에는 `aria-label`을 제공하고, 지도/마커/리스트/상세 이동 흐름은 같은 장소 엔티티를 다루는 느낌을 유지한다.
 
-**Guest states:** 비로그인 상태 문구는 "로그인해야 쓸 수 있음"이 아니라 "지금 기록하고, 나중에 보존할 수 있음"의 톤을 사용한다. 가입 CTA는 사용자가 이미 만든 기록을 잃지 않게 돕는 제안이어야 한다.
+**Public share states:** 비로그인 사용자는 공개 공유 페이지의 지도와 장소 목록만 읽을 수 있다. 저장·작성·업로드 CTA는 노출하지 않고, 공개 조회 화면이 계정 소유 기능을 암시하지 않게 한다.
 
 ## Do's and Don'ts
 
@@ -203,12 +201,10 @@ Do:
 - 모바일과 웹 viewport를 함께 확인한다.
 - 지도, 장소 사진, 핀, CTA 중 무엇이 주인공인지 한눈에 보이게 한다.
 - 별점, 오류, 저장 상태는 색상과 텍스트 또는 아이콘을 함께 사용한다.
-- 게스트 작성, 지도 마커, 상세 화면, 수정/삭제 흐름을 같은 제품 흐름으로 다룬다.
+- 공개 공유 조회와 인증 사용자용 저장·작성 화면의 권한 차이를 UI에서도 명확히 유지한다.
 
 Don't:
 
-- 비로그인 업로드 위험을 로그인 필수로 단순 차단하지 않는다.
-- `guest`, `guest-post` 같은 내부 저장소 구분을 URL, 지도 마커, 상세 화면, 리스트에 노출하지 않는다.
 - 토큰 밖의 임의 색상, spacing, radius, shadow를 새로 하드코딩하지 않는다.
 - 지도와 장소 사진을 가리는 큰 장식 카드, 그라디언트, 마케팅식 히어로를 만들지 않는다.
 - 색상만으로 상태를 전달하지 않는다.
@@ -222,8 +218,9 @@ React 컴포넌트는 프로젝트의 hook ordering, arrow function, inline `int
 
 ## Decisions Log
 
-| Date | Decision | Rationale |
-| --- | --- | --- |
-| 2026-05-14 | Adopted `DESIGN.md` alpha front matter and canonical section order | The google-labs-code format gives coding agents machine-readable tokens plus human-readable design rationale. |
-| 2026-05-14 | Kept Pin Plate's existing warm peach token system | `packages/ui/src/styles/vars.css.ts` already defines the product's brand colors, spacing, typography, pin colors, and rating colors. |
-| 2026-05-14 | Treated guest writing as normal product UI | Product policy says guest posts are the same entity and should not expose storage/source distinctions to users. |
+| Date       | Decision                                                           | Rationale                                                                                                                            |
+| ---------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-05-14 | Adopted `DESIGN.md` alpha front matter and canonical section order | The google-labs-code format gives coding agents machine-readable tokens plus human-readable design rationale.                        |
+| 2026-05-14 | Kept Pin Plate's existing warm peach token system                  | `packages/ui/src/styles/vars.css.ts` already defines the product's brand colors, spacing, typography, pin colors, and rating colors. |
+| 2026-05-14 | Treated guest writing as normal product UI (superseded 2026-09-13) | Historical decision; it no longer applies after writing, uploading, and saving became authenticated-only.                           |
+| 2026-09-13 | Restricted writing and saving to authenticated users               | Public share pages are read-only for logged-out viewers; guest writing, uploading, and saving are not product features.              |

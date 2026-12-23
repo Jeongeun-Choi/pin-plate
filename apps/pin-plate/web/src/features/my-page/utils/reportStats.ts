@@ -200,10 +200,10 @@ export const buildMyPageReportStats = (
   const monthEndDate = addMonths(monthStartDate, 1);
 
   const weeklyPosts = posts.filter((post) =>
-    isInDateRange(post.created_at, weekStartDate, weekEndDate),
+    isInDateRange(post.visited_on, weekStartDate, weekEndDate),
   );
   const monthlyPosts = posts.filter((post) =>
-    isInDateRange(post.created_at, monthStartDate, monthEndDate),
+    isInDateRange(post.visited_on, monthStartDate, monthEndDate),
   );
 
   return {
