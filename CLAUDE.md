@@ -144,6 +144,18 @@ const isDetectingMonorepo = useIsFetching(...) > 0;
 
 ---
 
+## 폴더 구조 (FSD 기반)
+
+- **pages**는 페이지 조합 역할이야. ProductSearchPage에서 검색 Input, Filter, ProductList를 조립하지만 실제 검색 비즈니스 로직을 많이 가지지는 않는다.
+
+- **features**는 사용자가 수행하는 기능 단위야. 이번 문제에서는 product-search가 검색어 입력, 필터, 정렬, infinite query 등 "상품을 검색한다"는 행위 전체를 담당한다.
+
+- **entities**는 비즈니스 엔티티 자체야. product의 타입이나 ProductCard처럼 검색 여부와 관계없이 상품이라는 개념에 속하는 코드를 둔다.
+
+- **shared**는 특정 도메인을 모르는 코드만 둔다. 예를 들어 useDebounce는 상품 검색 외에도 회원 검색, 브랜드 검색 등에서 사용할 수 있으니까 shared/lib/hooks가 맞아. 이때 섣불리 여러 컴포넌트에 사용된다고 shared 폴더에 두지 말자.
+
+---
+
 ## Opus-Sonnet Skill
 
 **구현·설계·기능 개발** 요청이 오면 반드시 `.claude/skills/opus-sonnet/SKILL.md`를
@@ -173,6 +185,12 @@ pnpm tsc
 
 - type 에러를 자동 수정한다.
 - `warning`은 무시하지 말고 가능하면 해소한다.
+
+---
+
+## 테스트 코드 작성
+
+기능 개발을 완료 한 후 `.claude/skills/testing-strategy/SKILL.md`을 읽고 그 지침을 따른다. 코드를 먼저 작성하지 않는다.
 
 ---
 

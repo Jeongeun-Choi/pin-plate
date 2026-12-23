@@ -22,14 +22,15 @@ description: Use when a design for a new feature, architecture change, or comple
 
 위 기준에 해당하지 않는 복잡하거나 새로운 기능 구현, 아키텍처 변경은 반드시 tiki-taka를 실행한다.
 
-### 자주 하는 합리화 (모두 틀림)
+### 구현 계획서를 작성할때 생각해야할 점
 
-| 합리화 | 현실 |
-|--------|------|
-| "유저가 이미 승인했으니까" | 유저 승인 ≠ 설계 리뷰. 리뷰는 별도로 진행해야 한다. |
-| "brainstorming에서 이미 충분히 논의했으니까" | brainstorming은 요구사항 확인 과정이고, tiki-taka는 구현 설계 검증 과정이다. |
-| "파일 6개지만 단순하니까" | 파일 수 기준(5개 초과)을 충족하면 반드시 실행한다. |
-| "빨리 구현하고 싶으니까" | 설계 결함은 구현 후 발견하면 더 느려진다. |
+1. 필요하다면 파일에 존재하는 api를 확인하며 어떤 형식으로 데이터를 사용하고 데이터를 가공할지 생각한다.
+
+2. 상태는 어떤식으로 관리해야하는지 생각해줘.
+
+3. Edge case도 고려하자. (ex. 네트워크 에러, api 호출 실패 등)
+
+4. UX에서 주의할 점
 
 ---
 
@@ -38,6 +39,7 @@ description: Use when a design for a new feature, architecture change, or comple
 요청된 작업을 분석하고 관련 코드를 탐색한 뒤 구현 계획서 초안을 작성한다.
 
 계획서에 포함할 내용:
+
 - 변경하거나 새로 생성할 파일 목록
 - 각 파일에서 수행할 작업 (인터페이스, 타입, 함수 시그니처 등)
 - 에러 처리·엣지 케이스·성능·보안 고려사항
@@ -100,6 +102,7 @@ VERDICT: NEEDS_CHANGES
 ```
 
 그런 다음 실행한다:
+
 ```bash
 codex exec -o "$PLAN_DIR/codex-1.md" < "$PLAN_DIR/prompt-1.md"
 ```
@@ -112,10 +115,13 @@ codex exec -o "$PLAN_DIR/codex-1.md" < "$PLAN_DIR/prompt-1.md"
 - 불필요하거나 틀린 지적 → 명확한 근거로 반박
 
 Claude 응답 마지막에 반드시 다음 중 하나를 명시한다:
+
 ```
 VERDICT: LGTM
 ```
+
 또는
+
 ```
 VERDICT: NEEDS_CHANGES
 ```
@@ -171,6 +177,7 @@ Round 1과 동일하게 Codex 의견 확인 → Claude 응답 → 판정 확인.
 Round 2와 동일하게 진행한다 (프롬프트에 Round 1, 2 히스토리 모두 포함).
 
 3라운드 후에도 합의 불발 시:
+
 ```
 ## ⚠️ 최대 라운드 도달 — 미합의
 
