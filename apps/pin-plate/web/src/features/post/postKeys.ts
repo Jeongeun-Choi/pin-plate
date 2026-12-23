@@ -5,6 +5,8 @@ export const postKeys = {
       ? ([...postKeys.all, 'list', { userId }] as const)
       : ([...postKeys.all, 'list'] as const),
   detail: (id: number) => [...postKeys.all, 'detail', id] as const,
-  byPlace: (userId: string, placeId: string) =>
-    [...postKeys.all, 'by-place', { userId, placeId }] as const,
+  byPlace: (userId: string, placeUuid: string) =>
+    [...postKeys.all, 'by-place', { userId, placeUuid }] as const,
+  byKakaoPlace: (userId: string, kakaoPlaceId: string) =>
+    [...postKeys.all, 'by-place', 'legacy', { userId, kakaoPlaceId }] as const,
 };

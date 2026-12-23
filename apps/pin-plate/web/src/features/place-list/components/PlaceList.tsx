@@ -137,13 +137,7 @@ export default function PlaceList() {
       <div className={styles.contentWrapper}>
         <div className={styles.grid}>
           {visiblePlaces.map((place) => {
-            const latestPost = [...place.posts]
-              .sort(
-                (a, b) =>
-                  new Date(b.created_at).getTime() -
-                  new Date(a.created_at).getTime(),
-              )
-              .at(0);
+            const latestPost = place.posts[0];
 
             const handleClick = () => {
               if (latestPost) {

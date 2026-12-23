@@ -2,8 +2,9 @@ import type { PlaceStatus } from '@/features/place/types/place';
 
 export type RawPost = {
   id: number;
-  rating: number;
+  rating: number | null;
   image_urls: string[];
+  visited_on: string;
   created_at: string;
 };
 
@@ -25,24 +26,31 @@ export const isPlaceStatus = (value: unknown): value is PlaceStatus =>
 
 export const withPlaceStats = (place: Record<string, unknown>) => {
   const posts = Array.isArray(place.posts) ? (place.posts as RawPost[]) : [];
+  const sortedPosts = [...posts].sort((leftPost, rightPost) => {
+    const dateComparison = rightPost.visited_on.localeCompare(
+      leftPost.visited_on,
+    );
+    return dateComparison !== 0 ? dateComparison : rightPost.id - leftPost.id;
+  });
   const visitCount = posts.length;
+  const ratedPosts = posts.filter(
+    (post): post is RawPost & { rating: number } => post.rating !== null,
+  );
   const averageRating =
-    visitCount > 0
-      ? posts.reduce((sum, post) => sum + post.rating, 0) / visitCount
+    ratedPosts.length > 0
+      ? ratedPosts.reduce((sum, post) => sum + post.rating, 0) /
+        ratedPosts.length
       : null;
-  const lastPost = [...posts].sort(
-    (a, b) =>
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-  )[0];
+  const lastPost = sortedPosts[0];
   const firstImage =
-    posts.flatMap((post) => post.image_urls ?? []).find(Boolean) ?? null;
+    sortedPosts.flatMap((post) => post.image_urls ?? []).find(Boolean) ?? null;
 
   return {
     ...place,
-    posts,
+    posts: sortedPosts,
     visit_count: visitCount,
     avg_rating: averageRating,
-    last_visited_at: lastPost?.created_at ?? null,
+    last_visited_at: lastPost?.visited_on ?? null,
     first_image: firstImage,
   };
 };

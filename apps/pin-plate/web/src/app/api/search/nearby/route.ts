@@ -1,63 +1,21 @@
-import { calcDistanceMeters } from '@/utils/distance';
+import type { NextRequest } from 'next/server';
+import { z } from 'zod';
+import { getAuthenticatedUser } from '@/app/api/_utils/auth';
 import {
   CUISINE_TYPE_MAP,
   VALID_CUISINE_IDS,
   type CuisineId,
 } from '@/features/nearby-search/constants/cuisineTypes';
-import { checkGooglePlacesRateLimit } from '@/app/api/_utils/rateLimit';
+import { searchNearby } from './searchNearby';
 
-const FIELD_MASK = [
-  'places.id',
-  'places.displayName',
-  'places.formattedAddress',
-  'places.shortFormattedAddress',
-  'places.location',
-  'places.nationalPhoneNumber',
-  'places.googleMapsUri',
-  'places.primaryTypeDisplayName',
-].join(',');
-
-interface GooglePlace {
-  id: string;
-  displayName?: { text: string };
-  formattedAddress?: string;
-  shortFormattedAddress?: string;
-  location?: { latitude: number; longitude: number };
-  nationalPhoneNumber?: string;
-  googleMapsUri?: string;
-  primaryTypeDisplayName?: { text: string };
-}
-
-const normalizePlace = (
-  place: GooglePlace,
-  refLat: number,
-  refLng: number,
-) => ({
-  id: place.id ?? '',
-  place_name: place.displayName?.text ?? '',
-  category_name: place.primaryTypeDisplayName?.text ?? '',
-  category_group_code: '',
-  category_group_name: '',
-  phone: place.nationalPhoneNumber ?? '',
-  address_name: place.shortFormattedAddress ?? place.formattedAddress ?? '',
-  road_address_name: place.formattedAddress ?? '',
-  x: String(place.location?.longitude ?? ''),
-  y: String(place.location?.latitude ?? ''),
-  place_url: place.googleMapsUri ?? '',
-  distance: place.location
-    ? String(
-        calcDistanceMeters(
-          refLat,
-          refLng,
-          place.location.latitude,
-          place.location.longitude,
-        ),
-      )
-    : '',
+const photoCoordinatesSchema = z.strictObject({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
 });
 
 export async function GET(request: Request) {
-  if (!process.env.GOOGLE_MAPS_API_KEY) {
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+  if (!apiKey) {
     return Response.json(
       { error: 'server_configuration_error' },
       { status: 500 },
@@ -98,50 +56,50 @@ export async function GET(request: Request) {
     ...new Set(validIds.flatMap((id) => [...CUISINE_TYPE_MAP[id]])),
   ];
 
-  if (!checkGooglePlacesRateLimit(request)) {
-    return Response.json({ error: 'too_many_requests' }, { status: 429 });
-  }
+  return searchNearby(request, apiKey, {
+    lat,
+    lng,
+    radiusMeters,
+    includedTypes,
+    maxResultCount: 20,
+    shouldIncludeDistance: true,
+  });
+}
 
+const searchPhotoRecommendations = async (request: NextRequest) => {
   try {
-    const result = await fetch(
-      'https://places.googleapis.com/v1/places:searchNearby',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Goog-Api-Key': process.env.GOOGLE_MAPS_API_KEY,
-          'X-Goog-FieldMask': FIELD_MASK,
-        },
-        body: JSON.stringify({
-          includedTypes,
-          maxResultCount: 20,
-          languageCode: 'ko',
-          rankPreference: 'DISTANCE',
-          locationRestriction: {
-            circle: {
-              center: { latitude: lat, longitude: lng },
-              radius: radiusMeters,
-            },
-          },
-        }),
-      },
-    );
-
-    if (!result.ok) {
-      return Response.json({ error: 'upstream_error' }, { status: 500 });
+    if (!(await getAuthenticatedUser(request))) {
+      return Response.json({ error: 'unauthorized' }, { status: 401 });
     }
-
-    const data: unknown = await result.json();
-    const places: GooglePlace[] = Array.isArray(
-      (data as { places?: unknown }).places,
-    )
-      ? (data as { places: GooglePlace[] }).places
-      : [];
-
-    const documents = places.map((place) => normalizePlace(place, lat, lng));
-
-    return Response.json({ documents });
   } catch {
-    return Response.json({ error: 'upstream_error' }, { status: 500 });
+    return Response.json({ error: 'authentication_error' }, { status: 500 });
   }
+
+  const photoCoordinates = photoCoordinatesSchema.safeParse(
+    await request.json().catch(() => null),
+  );
+  if (!photoCoordinates.success) {
+    return Response.json({ error: 'invalid_coordinates' }, { status: 400 });
+  }
+
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+  if (!apiKey) {
+    return Response.json(
+      { error: 'server_configuration_error' },
+      { status: 500 },
+    );
+  }
+
+  return searchNearby(request, apiKey, {
+    ...photoCoordinates.data,
+    radiusMeters: 300,
+    includedTypes: CUISINE_TYPE_MAP.all,
+    maxResultCount: 3,
+  });
+};
+
+export async function POST(request: NextRequest) {
+  const response = await searchPhotoRecommendations(request);
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
 }

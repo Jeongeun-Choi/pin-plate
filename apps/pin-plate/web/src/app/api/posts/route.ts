@@ -6,12 +6,30 @@ import {
   parsePostPayload,
   parseUpdatePostPayload,
 } from './postRequest';
+import { PostPlaceResolutionError } from './postPlace';
 
 const getAuthenticatedUserId = async (request: NextRequest) => {
   const requestUser = await getAuthenticatedUser(request);
 
   return requestUser?.id ?? null;
 };
+
+const getPostPlaceErrorResponse = (error: unknown) => {
+  if (!(error instanceof PostPlaceResolutionError)) return null;
+
+  if (error.reason === 'not_found') {
+    return NextResponse.json({ error: 'Place not found' }, { status: 404 });
+  }
+
+  return NextResponse.json(
+    { error: 'Place does not match Kakao place id' },
+    { status: 400 },
+  );
+};
+
+type SanitizedPostPayload = Awaited<
+  ReturnType<typeof buildSanitizedPostPayload>
+>;
 
 export async function GET(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
@@ -76,6 +94,11 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const userId = await getAuthenticatedUserId(request);
+  if (!userId) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   const payload = await parsePostPayload(request);
   if (!payload) {
     return NextResponse.json(
@@ -84,21 +107,27 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const userId = await getAuthenticatedUserId(request);
-  if (!userId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
   if (payload.user_id !== userId) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
   const supabase = createAdminClient();
-  const postPayload = await buildSanitizedPostPayload(
-    supabase,
-    payload,
-    userId,
-  );
+  let postPayload: SanitizedPostPayload;
+  try {
+    postPayload = await buildSanitizedPostPayload(
+      supabase,
+      payload,
+      userId,
+      'create',
+    );
+  } catch (error: unknown) {
+    const placeErrorResponse = getPostPlaceErrorResponse(error);
+    if (placeErrorResponse) return placeErrorResponse;
+    return NextResponse.json(
+      { error: 'Post creation failed' },
+      { status: 500 },
+    );
+  }
   if (!postPayload) {
     return NextResponse.json({ error: 'Invalid image key' }, { status: 400 });
   }
@@ -116,6 +145,11 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
+  const userId = await getAuthenticatedUserId(request);
+  if (!userId) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   const updatePostRequestBody = await parseUpdatePostPayload(request);
   if (!updatePostRequestBody) {
     return NextResponse.json(
@@ -124,21 +158,24 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const userId = await getAuthenticatedUserId(request);
-  if (!userId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
   if (updatePostRequestBody.payload.user_id !== userId) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
   const supabase = createAdminClient();
-  const postPayload = await buildSanitizedPostPayload(
-    supabase,
-    updatePostRequestBody.payload,
-    userId,
-  );
+  let postPayload: SanitizedPostPayload;
+  try {
+    postPayload = await buildSanitizedPostPayload(
+      supabase,
+      updatePostRequestBody.payload,
+      userId,
+      'update',
+    );
+  } catch (error: unknown) {
+    const placeErrorResponse = getPostPlaceErrorResponse(error);
+    if (placeErrorResponse) return placeErrorResponse;
+    return NextResponse.json({ error: 'Post update failed' }, { status: 500 });
+  }
   if (!postPayload) {
     return NextResponse.json({ error: 'Invalid image key' }, { status: 400 });
   }

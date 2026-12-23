@@ -41,7 +41,9 @@ const renderMyPage = () => {
 
 const createServerPost = (overrides: Partial<Post>): Post => ({
   id: 1,
+  place_id: 'place-id',
   created_at: '2026-05-13T03:00:00.000Z',
+  visited_on: '2026-05-13',
   place_name: '성수 파스타',
   address: '서울시 성동구',
   lat: 37.5446,

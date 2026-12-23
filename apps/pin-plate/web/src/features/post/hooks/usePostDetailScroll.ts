@@ -1,5 +1,6 @@
-import { useRef, useCallback, useEffect, RefObject } from 'react';
-import { Post } from '../types/post';
+import { useRef, useCallback, useEffect } from 'react';
+import type { RefObject } from 'react';
+import type { Post } from '../types/post';
 
 interface UsePostDetailScrollParams {
   id: string;
@@ -50,8 +51,12 @@ export const usePostDetailScroll = ({
   }, [allReviews, id, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   useEffect(() => {
+    const containsInitialPost = allReviews.some(
+      (review) => review.id === Number(id),
+    );
     const el = scrollRef.current;
     if (
+      containsInitialPost &&
       el &&
       el.scrollHeight <= el.clientHeight &&
       hasNextPage &&
@@ -59,12 +64,13 @@ export const usePostDetailScroll = ({
     ) {
       fetchNextPage();
     }
-  }, [allReviews, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [allReviews, id, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   useEffect(() => {
     if (hasAlignedInitialPostRef.current) return;
     const initialSection = sectionRefs.current[Number(id)];
     if (!initialSection) return;
+    initialSection.focus({ preventScroll: true });
     initialSection.scrollIntoView({ block: 'start', behavior: 'auto' });
     hasAlignedInitialPostRef.current = true;
   }, [allReviews, id]);

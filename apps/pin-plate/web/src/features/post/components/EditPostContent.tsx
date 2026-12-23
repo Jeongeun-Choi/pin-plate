@@ -16,6 +16,7 @@ import TagPickerSheet from './TagPickerSheet';
 import { getTagLabel } from '../constants/tags';
 import { getTrustedImageUrl } from '@/features/image/utils/imageReference';
 import { useToast } from '@/providers/ToastProvider';
+import VisitDateField from './VisitDateField';
 
 interface Props {
   post: Post;
@@ -38,11 +39,20 @@ export default function EditPostContent({
     onSubmitOverride,
   });
   const { showErrorToast } = useToast();
-  const { content, rating, photos, tags, selectedPlace, currentLocation } =
-    formState;
+  const {
+    content,
+    rating,
+    visitedOn,
+    visitedOnError,
+    photos,
+    tags,
+    selectedPlace,
+    currentLocation,
+  } = formState;
   const {
     setContent,
     setRating,
+    setVisitedOn,
     setTags,
     handleUploadAndSetImages,
     handleRemovePhoto,
@@ -143,6 +153,13 @@ export default function EditPostContent({
             </>
           )}
         </div>
+
+        <VisitDateField
+          id="edit-post-visited-on"
+          value={visitedOn}
+          error={visitedOnError}
+          onChange={setVisitedOn}
+        />
 
         <div className={styles.fieldWrapper}>
           <label htmlFor="rate" className={styles.label}>

@@ -26,6 +26,7 @@ export async function GET(request: NextRequest) {
       .select('*, posts(*)')
       .eq('id', id)
       .eq('user_id', user.id)
+      .eq('posts.user_id', user.id)
       .single();
 
     if (error) {
@@ -52,8 +53,9 @@ export async function GET(request: NextRequest) {
 
   const { data, error } = await supabase
     .from('places')
-    .select('*, posts(id, rating, image_urls, created_at)')
+    .select('*, posts(id, rating, image_urls, visited_on, created_at)')
     .eq('user_id', user.id)
+    .eq('posts.user_id', user.id)
     .order('created_at', { ascending: false });
 
   if (error) {

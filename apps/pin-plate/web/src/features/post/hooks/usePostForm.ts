@@ -5,52 +5,12 @@ import { usePosts } from './usePosts';
 import { Place } from '../types/search';
 import { getCurrentUser } from '@/utils/supabase/getCurrentUser';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
-import { compressImages } from '../utils/compressImages';
 import { viewModeAtom } from '@/app/atoms';
 import { useMap } from '@vis.gl/react-google-maps';
 import { sanitizeTags } from '../constants/tags';
-import { isTrustedImageKey } from '@/features/image/utils/imageReference';
 import { useToast } from '@/providers/ToastProvider';
-
-interface UploadedPhoto {
-  key: string | null;
-  url: string;
-}
-
-interface PresignedUploadItem {
-  originalName: string;
-  fileName: string;
-  imageKey?: string;
-  url: string;
-  fields: Record<string, string>;
-  objectUrl: string;
-  publicUrl?: string;
-}
-
-const UPLOAD_METADATA_FIELD_NAMES = new Set([
-  'url',
-  'objectUrl',
-  'publicUrl',
-  'imageKey',
-  'fileName',
-  'originalName',
-]);
-
-const getUploadedPhotoKey = (item: PresignedUploadItem): string | null => {
-  if (item.imageKey) return item.imageKey;
-  return isTrustedImageKey(item.fileName) ? item.fileName : null;
-};
-
-const appendPresignedPostFields = (
-  formData: FormData,
-  fields: Record<string, string>,
-) => {
-  Object.entries(fields).forEach(([key, value]) => {
-    if (!UPLOAD_METADATA_FIELD_NAMES.has(key)) {
-      formData.append(key, value);
-    }
-  });
-};
+import { getSeoulToday, getVisitedOnError } from '../utils/visitDate';
+import { usePostPhotos } from './usePostPhotos';
 
 export const usePostForm = (
   onSuccess?: () => void,
@@ -58,7 +18,8 @@ export const usePostForm = (
 ) => {
   const [content, setContent] = useState('');
   const [rating, setRating] = useState(0);
-  const [photoReferences, setPhotoReferences] = useState<UploadedPhoto[]>([]);
+  const [manualVisitedOn, setManualVisitedOn] = useState<string | null>(null);
+  const [visitedOnError, setVisitedOnError] = useState<string | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [selectedPlace, setSelectedPlace] = useState<Place | null>(
     initialPlace ?? null,
@@ -76,114 +37,49 @@ export const usePostForm = (
   const { mutateAsync: createPost } = useCreatePost();
   const { showErrorToast, showSuccessToast } = useToast();
 
+  const {
+    photoUrls,
+    photoKeys,
+    photoCaptureDate,
+    isUploadingPhotos,
+    photoPlaceSuggestions,
+    isFindingPhotoPlaces,
+    clearPhotoPlaceSuggestions,
+    resetPhotos,
+    handleUploadAndSetImages,
+    handleRemovePhoto,
+  } = usePostPhotos(Boolean(selectedPlace));
+  const visitedOn = manualVisitedOn ?? photoCaptureDate ?? getSeoulToday();
+
   const existingReviewsForPlace = useMemo(() => {
     if (!selectedPlace || !posts) return [];
     return posts.filter((p) => p.kakao_place_id === selectedPlace.id);
   }, [selectedPlace, posts]);
-  const photoUrls = useMemo(
-    () => photoReferences.map((photoReference) => photoReference.url),
-    [photoReferences],
+  const handlePlaceSelect = useCallback(
+    (place: Place | null) => {
+      clearPhotoPlaceSuggestions();
+      setSelectedPlace(place);
+    },
+    [clearPhotoPlaceSuggestions],
   );
-  const photoKeys = useMemo(
-    () =>
-      photoReferences
-        .map((photoReference) => photoReference.key)
-        .filter((photoKey): photoKey is string => Boolean(photoKey)),
-    [photoReferences],
-  );
-
-  const handlePlaceSelect = useCallback((place: Place | null) => {
-    setSelectedPlace(place);
-  }, []);
 
   const resetForm = useCallback(() => {
     setContent('');
     setRating(0);
-    setPhotoReferences([]);
+    setManualVisitedOn(null);
+    setVisitedOnError(null);
+    resetPhotos();
     setTags([]);
     setSelectedPlace(null);
+  }, [resetPhotos]);
+
+  const handleVisitedOnChange = useCallback((nextVisitedOn: string) => {
+    setManualVisitedOn(nextVisitedOn);
+    setVisitedOnError(null);
   }, []);
 
-  const handleUploadAndSetImages = useCallback(
-    async (fileList: File[]) => {
-      const remainingSlots = 5 - photoReferences.length;
-      if (fileList.length > remainingSlots) {
-        showErrorToast({
-          title: `사진은 최대 ${remainingSlots}장 더 추가할 수 있어요`,
-          description: '선택한 사진 수를 줄인 뒤 다시 시도해 주세요.',
-        });
-        return;
-      }
-
-      const filesToUpload = await compressImages(fileList);
-
-      let presignedRes;
-      try {
-        presignedRes = await fetch('/api/image', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            files: filesToUpload.map((f) => ({
-              filename: f.name.replace(/\.[^.]+$/, '.webp'),
-              type: f.type,
-            })),
-          }),
-        });
-      } catch (err) {
-        console.error('Presigned URL Network Error:', err);
-        showErrorToast({
-          title: '이미지 업로드를 시작하지 못했어요',
-          description: '네트워크 연결을 확인하고 다시 시도해 주세요.',
-        });
-        return;
-      }
-
-      if (!presignedRes.ok) {
-        const errorText = await presignedRes.text();
-        console.error('Presigned URL Server Error:', errorText);
-        showErrorToast({
-          title: '이미지 업로드를 시작하지 못했어요',
-          description: `서버 응답을 확인해 주세요. (${presignedRes.status})`,
-        });
-        return;
-      }
-
-      const { urls } = await presignedRes.json();
-
-      const uploadPromises = urls.map(
-        async (item: PresignedUploadItem, index: number) => {
-          const file = filesToUpload[index];
-          try {
-            const formData = new FormData();
-            appendPresignedPostFields(formData, item.fields);
-            formData.append('file', file);
-            const s3Res = await fetch(item.url, {
-              method: 'POST',
-              body: formData,
-            });
-            if (!s3Res.ok) throw new Error(`S3 Error: ${s3Res.status}`);
-            return {
-              key: getUploadedPhotoKey(item),
-              url: item.publicUrl ?? item.objectUrl,
-            };
-          } catch (err) {
-            console.error('S3 Upload Error:', err);
-            throw new Error('S3 CORS or Network Error');
-          }
-        },
-      );
-
-      try {
-        const uploadedPhotos = await Promise.all(uploadPromises);
-        setPhotoReferences((prev) => [...prev, ...uploadedPhotos]);
-      } catch (err) {
-        console.error(err);
-      }
-    },
-    [photoReferences.length, showErrorToast],
-  );
-
   const handleSubmit = useCallback(async () => {
+    if (isUploadingPhotos) return;
     if (!selectedPlace) {
       showErrorToast({
         title: '방문한 장소를 선택해 주세요',
@@ -196,6 +92,11 @@ export const usePostForm = (
         title: '별점을 입력해 주세요',
         description: '방문 경험을 별점으로 남겨 주세요.',
       });
+      return;
+    }
+    const nextVisitedOnError = getVisitedOnError(visitedOn);
+    if (nextVisitedOnError) {
+      setVisitedOnError(nextVisitedOnError);
       return;
     }
 
@@ -218,6 +119,7 @@ export const usePostForm = (
       await createPost({
         content,
         rating,
+        visited_on: visitedOn,
         image_urls: photoUrls,
         image_keys: photoKeys,
         place_name: selectedPlace.place_name,
@@ -247,8 +149,10 @@ export const usePostForm = (
       });
     }
   }, [
+    isUploadingPhotos,
     content,
     rating,
+    visitedOn,
     photoUrls,
     photoKeys,
     tags,
@@ -262,41 +166,32 @@ export const usePostForm = (
     showSuccessToast,
   ]);
 
-  const handleRemovePhoto = useCallback((index: number) => {
-    setPhotoReferences((prev) => prev.filter((_, i) => i !== index));
-  }, []);
-
-  const handlers = useMemo(
-    () => ({
+  return {
+    formState: {
+      content,
+      rating,
+      visitedOn,
+      visitedOnError,
+      photos: photoUrls,
+      isUploadingPhotos,
+      photoPlaceSuggestions,
+      isFindingPhotoPlaces,
+      tags,
+      selectedPlace,
+      currentLocation,
+      existingReviewsForPlace,
+    },
+    handlers: {
       setContent,
       setRating,
+      setVisitedOn: handleVisitedOnChange,
       setTags,
       handleUploadAndSetImages,
       handleRemovePhoto,
       fetchCurrentLocation,
       handlePlaceSelect,
       resetForm,
-    }),
-    [
-      handleUploadAndSetImages,
-      handleRemovePhoto,
-      fetchCurrentLocation,
-      handlePlaceSelect,
-      resetForm,
-    ],
-  );
-
-  return {
-    formState: {
-      content,
-      rating,
-      photos: photoUrls,
-      tags,
-      selectedPlace,
-      currentLocation,
-      existingReviewsForPlace,
     },
-    handlers,
     submit: handleSubmit,
   };
 };

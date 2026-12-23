@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { usePostForm } from '../usePostForm';
 import { createWrapper } from '@/test-utils';
 import { Place } from '../../types/search';
+import { getSeoulToday } from '../../utils/visitDate';
 
 const {
   mockCreatePost,
@@ -89,6 +90,8 @@ describe('usePostForm', () => {
 
     expect(result.current.formState.content).toBe('');
     expect(result.current.formState.rating).toBe(0);
+    expect(result.current.formState.visitedOn).toBe(getSeoulToday());
+    expect(result.current.formState.visitedOnError).toBeNull();
     expect(result.current.formState.photos).toEqual([]);
     expect(result.current.formState.selectedPlace).toBeNull();
   });
@@ -147,6 +150,7 @@ describe('usePostForm', () => {
     act(() => {
       result.current.handlers.setContent('테스트');
       result.current.handlers.setRating(5);
+      result.current.handlers.setVisitedOn('2026-01-02');
       result.current.handlers.handlePlaceSelect(createMockPlace());
     });
 
@@ -156,6 +160,8 @@ describe('usePostForm', () => {
 
     expect(result.current.formState.content).toBe('');
     expect(result.current.formState.rating).toBe(0);
+    expect(result.current.formState.visitedOn).toBe(getSeoulToday());
+    expect(result.current.formState.visitedOnError).toBeNull();
     expect(result.current.formState.photos).toEqual([]);
     expect(result.current.formState.selectedPlace).toBeNull();
   });
@@ -293,6 +299,27 @@ describe('usePostForm', () => {
     expect(mockCreatePost).not.toHaveBeenCalled();
   });
 
+  it('미래 방문일은 submit하지 않고 필드 오류로 표시한다', async () => {
+    const { result } = renderHook(() => usePostForm(), {
+      wrapper: createWrapper(),
+    });
+
+    act(() => {
+      result.current.handlers.handlePlaceSelect(createMockPlace());
+      result.current.handlers.setRating(4);
+      result.current.handlers.setVisitedOn('9999-12-31');
+    });
+
+    await act(async () => {
+      await result.current.submit();
+    });
+
+    expect(result.current.formState.visitedOnError).toBe(
+      '방문일은 오늘 이후일 수 없어요.',
+    );
+    expect(mockCreatePost).not.toHaveBeenCalled();
+  });
+
   it('유효한 데이터로 submit하면 createPost를 호출하고 폼을 초기화한다', async () => {
     const mockOnSuccess = vi.fn();
     mockGetCurrentUser.mockResolvedValue({ id: 'user-123' });
@@ -343,6 +370,7 @@ describe('usePostForm', () => {
       expect.objectContaining({
         content: '맛있어요',
         rating: 4,
+        visited_on: getSeoulToday(),
         place_name: '테스트 맛집',
         user_id: 'user-123',
         lat: 37.5,

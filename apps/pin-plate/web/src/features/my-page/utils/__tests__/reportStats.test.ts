@@ -4,7 +4,9 @@ import { buildMyPageReportStats } from '../reportStats';
 
 const createPost = (overrides: Partial<Post>): Post => ({
   id: 1,
+  place_id: 'place-id',
   created_at: '2026-05-13T03:00:00.000Z',
+  visited_on: '2026-05-13',
   content: '맛있어요',
   rating: 4.5,
   image_urls: [],
@@ -28,7 +30,7 @@ describe('buildMyPageReportStats', () => {
         createPost({
           id: 4,
           place_name: '지난주 식당',
-          created_at: '2026-05-09T03:00:00.000Z',
+          visited_on: '2026-05-09',
         }),
       ],
       new Date('2026-05-13T12:00:00.000Z'),
@@ -59,27 +61,27 @@ describe('buildMyPageReportStats', () => {
           id: 3,
           place_name: '연남 델리',
           address: '서울특별시 마포구 연남동 56',
-          created_at: '2026-05-01T01:00:00.000Z',
+          visited_on: '2026-05-01',
           tags: ['델리'],
         }),
         createPost({
           id: 5,
           place_name: '까사부사노 해운대점',
           address: '서울특별시',
-          created_at: '2026-05-12T01:00:00.000Z',
+          visited_on: '2026-05-12',
           tags: ['카페'],
         }),
         createPost({
           id: 6,
           place_name: '분당 식당',
           address: '경기도 성남시 분당구 정자동 1',
-          created_at: '2026-05-13T01:00:00.000Z',
+          visited_on: '2026-05-13',
           tags: ['한식'],
         }),
         createPost({
           id: 4,
           place_name: '지난달 식당',
-          created_at: '2026-04-29T23:00:00.000Z',
+          visited_on: '2026-04-29',
           tags: ['제외'],
         }),
       ],
@@ -109,5 +111,21 @@ describe('buildMyPageReportStats', () => {
       { name: '재방문', count: 1 },
       { name: '카페', count: 1 },
     ]);
+  });
+
+  it('작성일이 아닌 실제 방문일을 기준으로 기간을 집계한다', () => {
+    const stats = buildMyPageReportStats(
+      [
+        createPost({
+          place_name: '늦게 작성한 식당',
+          visited_on: '2026-04-30',
+          created_at: '2026-05-13T03:00:00.000Z',
+        }),
+      ],
+      new Date('2026-05-13T12:00:00.000Z'),
+    );
+
+    expect(stats.weeklyRestaurants).toEqual([]);
+    expect(stats.monthlyRestaurants).toEqual([]);
   });
 });

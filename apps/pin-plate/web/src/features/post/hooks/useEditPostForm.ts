@@ -7,6 +7,7 @@ import { compressImages } from '../utils/compressImages';
 import { sanitizeTags } from '../constants/tags';
 import { isTrustedImageKey } from '@/features/image/utils/imageReference';
 import { useToast } from '@/providers/ToastProvider';
+import { getVisitedOnError } from '../utils/visitDate';
 
 interface UploadedPhoto {
   key: string | null;
@@ -64,7 +65,9 @@ export const useEditPostForm = (
   options?: UseEditPostFormOptions,
 ) => {
   const [content, setContent] = useState(initialData.content);
-  const [rating, setRating] = useState(initialData.rating);
+  const [rating, setRating] = useState(initialData.rating ?? 0);
+  const [visitedOn, setVisitedOn] = useState(initialData.visited_on);
+  const [visitedOnError, setVisitedOnError] = useState<string | null>(null);
   const [photoReferences, setPhotoReferences] = useState<UploadedPhoto[]>(() =>
     getInitialPhotoReferences(initialData),
   );
@@ -106,6 +109,11 @@ export const useEditPostForm = (
     setSelectedPlace(place);
   };
 
+  const handleVisitedOnChange = (nextVisitedOn: string) => {
+    setVisitedOn(nextVisitedOn);
+    setVisitedOnError(null);
+  };
+
   const handleUploadAndSetImages = async (fileList: File[]) => {
     const remainingSlots = 5 - photoReferences.length;
     if (fileList.length > remainingSlots) {
@@ -116,7 +124,16 @@ export const useEditPostForm = (
       return;
     }
 
-    const filesToUpload = await compressImages(fileList);
+    let filesToUpload: File[];
+    try {
+      filesToUpload = await compressImages(fileList);
+    } catch {
+      showErrorToast({
+        title: '사진을 처리하지 못했어요',
+        description: '다른 사진을 선택한 뒤 다시 시도해 주세요.',
+      });
+      return;
+    }
 
     // 1. Presigned URL Request
     let presignedRes;
@@ -203,11 +220,17 @@ export const useEditPostForm = (
       });
       return;
     }
+    const nextVisitedOnError = getVisitedOnError(visitedOn);
+    if (nextVisitedOnError) {
+      setVisitedOnError(nextVisitedOnError);
+      return;
+    }
 
     try {
       const payload: CreatePostPayload = {
         content,
         rating,
+        visited_on: visitedOn,
         image_urls: photoUrls,
         image_keys: photoKeys,
         place_name: selectedPlace.place_name,
@@ -256,6 +279,8 @@ export const useEditPostForm = (
     formState: {
       content,
       rating,
+      visitedOn,
+      visitedOnError,
       photos: photoUrls,
       tags,
       selectedPlace,
@@ -264,6 +289,7 @@ export const useEditPostForm = (
     handlers: {
       setContent,
       setRating,
+      setVisitedOn: handleVisitedOnChange,
       setTags,
       handleUploadAndSetImages,
       handleRemovePhoto,

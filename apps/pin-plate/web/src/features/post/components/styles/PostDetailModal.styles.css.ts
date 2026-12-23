@@ -374,16 +374,6 @@ export const deleteButton = style([
   },
 ]);
 
-export const visitBanner = style({
-  padding: '10px 20px',
-  backgroundColor: vars.colors.primary.light,
-  borderBottom: `1px solid ${vars.colors.background.border}`,
-  color: vars.colors.text.body,
-  fontSize: '13px',
-  fontWeight: '700',
-  flexShrink: 0,
-});
-
 export const scrollContainer = style({
   flex: 1,
   overflowY: 'auto',
@@ -399,6 +389,11 @@ export const reviewPanel = style({
   scrollSnapStop: 'always',
   borderBottom: `1px solid ${vars.colors.background.border}`,
   flexShrink: 0,
+
+  ':focus-visible': {
+    outline: `2px solid ${vars.colors.primary.default}`,
+    outlineOffset: '-2px',
+  },
 
   '@media': {
     'screen and (min-width: 768px)': {
@@ -435,8 +430,10 @@ export const reviewMetaActions = style({
   justifyContent: 'flex-end',
 });
 
-export const reviewCardDate = style({
+export const reviewCardHeading = style({
+  margin: 0,
   fontSize: vars.fontSize.sm,
+  fontWeight: vars.fontWeight.medium,
   color: vars.colors.text.sub,
 });
 

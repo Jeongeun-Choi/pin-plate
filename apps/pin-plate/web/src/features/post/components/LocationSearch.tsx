@@ -5,11 +5,13 @@ import { IcSearch, IcMarker, Input, Spinner } from '@pin-plate/ui';
 import { useToast } from '@/providers/ToastProvider';
 
 interface LocationSearchProps {
+  inputId?: string;
   currentLocation?: { lat: number; lng: number } | null;
   onSelectPlace?: (place: Place) => void;
 }
 
 const LocationSearch = ({
+  inputId,
   currentLocation,
   onSelectPlace,
 }: LocationSearchProps) => {
@@ -55,6 +57,7 @@ const LocationSearch = ({
     <div className={styles.container}>
       <div className={styles.searchContainer}>
         <Input
+          id={inputId}
           ref={locationRef}
           className={styles.searchInput}
           placeholder="장소를 입력하세요"

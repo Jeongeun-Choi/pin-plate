@@ -1,39 +1,36 @@
 import type { Options } from 'browser-image-compression';
+import { stripGifMetadata } from './stripGifMetadata';
 
 const COMPRESSION_OPTIONS: Options = {
   maxSizeMB: 1,
   maxWidthOrHeight: 1920,
-  useWebWorker: true,
+  // The library's worker loads a CDN script that can read the original file.
+  useWebWorker: false,
   fileType: 'image/webp',
+  preserveExif: false,
 };
 
-const SKIP_COMPRESSION_TYPES = new Set(['image/gif', 'image/svg+xml']);
+const ENCODED_IMAGE_TYPES = new Set(['image/webp', 'image/png']);
 
 export const compressImages = async (files: File[]): Promise<File[]> => {
-  if (files.length === 0) return [];
-
-  const shouldCompressAny = files.some(
-    (file) => !SKIP_COMPRESSION_TYPES.has(file.type),
-  );
-
-  // GIF나 SVG처럼 압축이 필요 없는 파일만 있다면 dynamic import조차 수행하지 않음!
-  if (!shouldCompressAny) {
-    return files;
-  }
-
-  const { default: imageCompression } =
-    await import('browser-image-compression');
-
   return Promise.all(
     files.map(async (file) => {
-      if (SKIP_COMPRESSION_TYPES.has(file.type)) {
-        return file;
+      if (file.type === 'image/gif') return stripGifMetadata(file);
+      if (file.type === 'image/svg+xml') throw new Error('Unsupported image');
+
+      const { default: imageCompression } =
+        await import('browser-image-compression');
+      const encodedImage = await imageCompression(file, COMPRESSION_OPTIONS);
+
+      if (
+        encodedImage === file ||
+        !encodedImage.size ||
+        !ENCODED_IMAGE_TYPES.has(encodedImage.type)
+      ) {
+        throw new Error('Could not re-encode image');
       }
-      try {
-        return await imageCompression(file, COMPRESSION_OPTIONS);
-      } catch {
-        return file;
-      }
+
+      return new File([encodedImage], file.name, { type: encodedImage.type });
     }),
   );
 };

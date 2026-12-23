@@ -8,6 +8,7 @@ import type { Post } from '../types/post';
 import type { CreatePostPayload } from '../types/post';
 import EditPostContent from './EditPostContent';
 import { ReviewCard } from './ReviewCard';
+import { VisitComparisonSummary } from './VisitComparisonSummary';
 import ErrorBoundary from '@/components/common/ErrorBoundary';
 import * as styles from './styles/PostDetailModal.styles.css';
 
@@ -20,6 +21,7 @@ const SavedPostDetailInner = ({ id }: { id: string }) => {
   const {
     placeName,
     visitCount,
+    visitComparisonSummary,
     allReviews,
     editingPost,
     isEditing,
@@ -31,6 +33,7 @@ const SavedPostDetailInner = ({ id }: { id: string }) => {
     handleScroll,
     hasNextPage,
     isFetchingNextPage,
+    isTimelinePending,
   } = usePostDetailModal(id);
 
   if (isEditing && editingPost) {
@@ -50,9 +53,9 @@ const SavedPostDetailInner = ({ id }: { id: string }) => {
         <Modal.Close />
       </Modal.Header>
 
-      {visitCount > 0 && (
-        <div className={styles.visitBanner}>{visitCount}회 방문했습니다!</div>
-      )}
+      {visitComparisonSummary ? (
+        <VisitComparisonSummary summary={visitComparisonSummary} />
+      ) : null}
 
       <Modal.Body>
         <div
@@ -60,10 +63,19 @@ const SavedPostDetailInner = ({ id }: { id: string }) => {
           onScroll={handleScroll}
           className={styles.scrollContainer}
         >
-          {allReviews.map((review) => (
+          {isTimelinePending ? (
+            <div className={styles.loadingRow}>
+              <Spinner />
+            </div>
+          ) : null}
+
+          {allReviews.map((review, reviewIndex) => (
             <ReviewCard
               key={review.id}
               post={review}
+              visitNumber={
+                visitCount === null ? null : visitCount - reviewIndex
+              }
               onEdit={() => startEdit(review.id)}
               onDelete={() => deleteReview(review.id)}
               sectionRef={(node) => {
@@ -78,7 +90,7 @@ const SavedPostDetailInner = ({ id }: { id: string }) => {
             </div>
           )}
 
-          {!hasNextPage && allReviews.length > 0 && (
+          {!isTimelinePending && !hasNextPage && allReviews.length > 0 && (
             <div className={styles.reviewCardEmpty}>모든 기록을 불러왔어요</div>
           )}
         </div>

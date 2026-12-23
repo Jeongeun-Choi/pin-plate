@@ -1,7 +1,8 @@
 'use client';
 
 import { Popover } from '@pin-plate/ui';
-import { Post } from '../types/post';
+import type { Post } from '../types/post';
+import { formatVisitedOn } from '../utils/visitComparison';
 import PostDetailContent from './PostDetailContent';
 import * as styles from './styles/PostDetailModal.styles.css';
 
@@ -10,6 +11,7 @@ interface ReviewCardProps {
   onEdit: () => void;
   onDelete: () => void;
   sectionRef: (node: HTMLElement | null) => void;
+  visitNumber: number | null;
 }
 
 export const ReviewCard = ({
@@ -17,25 +19,31 @@ export const ReviewCard = ({
   onEdit,
   onDelete,
   sectionRef,
+  visitNumber,
 }: ReviewCardProps) => {
-  const formattedDate = new Date(post.created_at).toLocaleDateString('ko-KR', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
+  const formattedVisitDate = formatVisitedOn(post.visited_on);
+  const headingId = `visit-heading-${post.id}`;
+  const visitHeading =
+    visitNumber === null
+      ? `방문 기록 · ${formattedVisitDate}`
+      : `${visitNumber}번째 방문 · ${formattedVisitDate}`;
 
   return (
     <section
       ref={sectionRef}
       data-post-id={post.id}
       className={styles.reviewPanel}
+      tabIndex={-1}
+      aria-labelledby={headingId}
     >
       <div className={styles.reviewPanelInner}>
         <PostDetailContent
           post={post}
           metaSlot={
             <>
-              <span className={styles.reviewCardDate}>{formattedDate}</span>
+              <h3 id={headingId} className={styles.reviewCardHeading}>
+                {visitHeading}
+              </h3>
               <div className={styles.reviewMetaActions}>
                 <Popover>
                   <Popover.Trigger>⋮</Popover.Trigger>

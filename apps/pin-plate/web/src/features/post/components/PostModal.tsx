@@ -17,12 +17,12 @@ export const PostModal = memo(
   ({ isOpen, onClose, initialPlace }: PostModalProps) => {
     const { formState, handlers, submit } = usePostForm(onClose, initialPlace);
 
-    useEffect(() => {
-      if (!isOpen) {
-        handlers.resetForm();
-      }
-    }, [isOpen, handlers]);
+    const { resetForm } = handlers;
     const visitCount = formState.existingReviewsForPlace.length;
+
+    useEffect(() => {
+      if (!isOpen) resetForm();
+    }, [isOpen, resetForm]);
 
     return (
       <Modal isOpen={isOpen} onClose={onClose}>
@@ -45,7 +45,11 @@ export const PostModal = memo(
           </Modal.Body>
 
           <Modal.Footer>
-            <Button onClick={submit} size="full">
+            <Button
+              onClick={submit}
+              size="full"
+              disabled={formState.isUploadingPhotos}
+            >
               등록하기
             </Button>
           </Modal.Footer>

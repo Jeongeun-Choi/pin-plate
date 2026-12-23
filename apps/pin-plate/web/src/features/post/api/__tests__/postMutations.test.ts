@@ -7,6 +7,7 @@ const mockFetch = vi.fn();
 const postPayload = {
   content: '맛있어요',
   rating: 5,
+  visited_on: '2026-09-14',
   image_urls: [],
   image_keys: ['uploads/users/user-1/photo.webp'],
   place_name: '성수 카페',
