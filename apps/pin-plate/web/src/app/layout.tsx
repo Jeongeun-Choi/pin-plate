@@ -5,6 +5,7 @@ import MapProvider from '@/providers/MapProvider';
 import { ToastProvider } from '@/providers/ToastProvider';
 import '@pin-plate/ui/reset'; // UI 패키지의 Reset CSS 적용
 import './boundary.styles.css';
+import AIAgentation from '@/components/AIAgentation';
 
 const googleAnalyticsMeasurementId =
   process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || '';
@@ -60,6 +61,8 @@ export default function RootLayout({
             </MapProvider>
           </ToastProvider>
         </QueryProvider>
+
+        {process.env.NODE_ENV === 'development' ? <AIAgentation /> : null}
       </body>
     </html>
   );
