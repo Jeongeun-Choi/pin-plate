@@ -27,6 +27,7 @@ describe('useLocationSearch', () => {
       { id: '1', place_name: '맛집', address_name: '서울' },
     ];
     mockFetch.mockResolvedValueOnce({
+      ok: true,
       json: () => Promise.resolve({ documents: mockDocuments }),
     });
 
@@ -39,7 +40,9 @@ describe('useLocationSearch', () => {
       await result.current.search('맛집');
     });
 
-    expect(mockFetch).toHaveBeenCalledWith('/api/search?query=맛집');
+    expect(mockFetch).toHaveBeenCalledWith(
+      `/api/search?${new URLSearchParams({ query: '맛집' })}`,
+    );
     expect(result.current.searchResults).toEqual(mockDocuments);
     expect(result.current.hasSearched).toBe(true);
     expect(result.current.isLoading).toBe(false);
@@ -47,6 +50,7 @@ describe('useLocationSearch', () => {
 
   it('currentLocation이 있으면 좌표를 쿼리에 포함한다', async () => {
     mockFetch.mockResolvedValueOnce({
+      ok: true,
       json: () => Promise.resolve({ documents: [] }),
     });
 
@@ -60,7 +64,7 @@ describe('useLocationSearch', () => {
     });
 
     expect(mockFetch).toHaveBeenCalledWith(
-      '/api/search?query=카페&x=127&y=37.5',
+      `/api/search?${new URLSearchParams({ query: '카페', x: '127', y: '37.5' })}`,
     );
   });
 
@@ -110,8 +114,27 @@ describe('useLocationSearch', () => {
     ).toBeInTheDocument();
   });
 
+  it('429 응답이면 검색 제한 토스트를 표시한다', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 429 });
+
+    const { result } = renderHook(
+      () => useLocationSearch({ currentLocation: null }),
+      { wrapper: createWrapper() },
+    );
+
+    await act(async () => {
+      await result.current.search('맛집');
+    });
+
+    expect(result.current.searchResults).toEqual([]);
+    expect(
+      await screen.findByText('검색을 잠시 쉬어야 해요'),
+    ).toBeInTheDocument();
+  });
+
   it('resetSearch는 상태를 초기화한다', async () => {
     mockFetch.mockResolvedValueOnce({
+      ok: true,
       json: () =>
         Promise.resolve({ documents: [{ id: '1', place_name: '맛집' }] }),
     });

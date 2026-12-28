@@ -1,10 +1,17 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
-import { getAuthenticatedUser } from '@/app/api/_utils/auth';
+import { resolveSession } from '@/app/api/_utils/auth';
 import { POST } from './route';
 
 vi.mock('@/app/api/_utils/auth', () => ({
-  getAuthenticatedUser: vi.fn(),
+  resolveSession: vi.fn(),
+}));
+
+const rpc = vi.fn();
+vi.mock('@/utils/supabase/admin', () => ({
+  createAdminClient: () => ({
+    rpc: (...args: unknown[]) => ({ abortSignal: () => rpc(...args) }),
+  }),
 }));
 
 const mockFetch = (options: { ok: boolean; body?: unknown }) => {
@@ -35,7 +42,7 @@ const makePhotoRequest = (body: string) =>
 
 describe('POST /api/search/nearby', () => {
   it('requires a user session before reading coordinates or calling Google', async () => {
-    vi.mocked(getAuthenticatedUser).mockResolvedValue(null);
+    vi.mocked(resolveSession).mockResolvedValue({ status: 'unauthenticated' });
     mockFetch({ ok: true });
     const request = makePhotoRequest('{"lat":37.5,"lng":127}');
     const readBody = vi.spyOn(request, 'json');
@@ -46,6 +53,19 @@ describe('POST /api/search/nearby', () => {
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(readBody).not.toHaveBeenCalled();
     expect(global.fetch).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('returns 503 when the session cannot be checked', async () => {
+    vi.mocked(resolveSession).mockResolvedValue({ status: 'unavailable' });
+    mockFetch({ ok: true });
+
+    const response = await POST(makePhotoRequest('{"lat":37.5,"lng":127}'));
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(rpc).not.toHaveBeenCalled();
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -55,7 +75,10 @@ describe('POST /api/search/nearby', () => {
     '{"lat":37.5,"lng":181}',
     '{"lat":37.5,"lng":127,"radius":2000}',
   ])('rejects invalid photo coordinates: %s', async (body) => {
-    vi.mocked(getAuthenticatedUser).mockResolvedValue({ id: 'user-1' });
+    vi.mocked(resolveSession).mockResolvedValue({
+      status: 'authenticated',
+      user: { id: 'user-1' },
+    });
     mockFetch({ ok: true });
 
     const response = await POST(makePhotoRequest(body));
@@ -64,11 +87,16 @@ describe('POST /api/search/nearby', () => {
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.json()).toEqual({ error: 'invalid_coordinates' });
     expect(global.fetch).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it('looks for three nearby food places without returning distance to the photo', async () => {
     vi.stubEnv('GOOGLE_MAPS_API_KEY', 'test-key');
-    vi.mocked(getAuthenticatedUser).mockResolvedValue({ id: 'user-1' });
+    vi.mocked(resolveSession).mockResolvedValue({
+      status: 'authenticated',
+      user: { id: 'user-1' },
+    });
+    rpc.mockResolvedValue({ data: true, error: null });
     mockFetch({
       ok: true,
       body: {
@@ -96,6 +124,7 @@ describe('POST /api/search/nearby', () => {
         }),
       ],
     });
+    expect(resolveSession).toHaveBeenCalledTimes(1);
     const [url, options] = vi.mocked(global.fetch).mock.calls[0];
     expect(url).toBe('https://places.googleapis.com/v1/places:searchNearby');
     expect(options).toMatchObject({ method: 'POST', cache: 'no-store' });

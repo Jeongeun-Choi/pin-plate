@@ -5,6 +5,13 @@ export interface UpdatePostParams {
   payload: Partial<CreatePostPayload>;
 }
 
+export class PostUpdateError extends Error {
+  constructor(public readonly status: number) {
+    super('post_update_failed');
+    this.name = 'PostUpdateError';
+  }
+}
+
 export const updatePost = async ({
   id,
   payload,
@@ -16,7 +23,7 @@ export const updatePost = async ({
   });
 
   if (!response.ok) {
-    throw new Error('post_update_failed');
+    throw new PostUpdateError(response.status);
   }
 
   return response.json();

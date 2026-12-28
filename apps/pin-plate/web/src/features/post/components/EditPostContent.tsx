@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import Image from 'next/image';
 import * as styles from './styles/EditPostContent.styles.css';
@@ -17,6 +17,7 @@ import { getTagLabel } from '../constants/tags';
 import { getTrustedImageUrl } from '@/features/image/utils/imageReference';
 import { useToast } from '@/providers/ToastProvider';
 import VisitDateField from './VisitDateField';
+import VisibilityField from './VisibilityField';
 
 interface Props {
   post: Post;
@@ -34,6 +35,8 @@ export default function EditPostContent({
   const [tagPickerOpenKey, setTagPickerOpenKey] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const contentId = useId();
+  const locationInputId = useId();
 
   const { formState, handlers, submit } = useEditPostForm(post, onSuccess, {
     onSubmitOverride,
@@ -48,6 +51,9 @@ export default function EditPostContent({
     tags,
     selectedPlace,
     currentLocation,
+    visibility,
+    isPlacePublic,
+    visibilityError,
   } = formState;
   const {
     setContent,
@@ -58,6 +64,8 @@ export default function EditPostContent({
     handleRemovePhoto,
     handlePlaceSelect,
     fetchCurrentLocation,
+    setVisibility,
+    setIsPlacePublic,
   } = handlers;
 
   const handleOpenTagPicker = () => {
@@ -117,105 +125,7 @@ export default function EditPostContent({
         }}
       >
         <div className={styles.fieldWrapper}>
-          {selectedPlace ? (
-            <SelectedPlace
-              place={selectedPlace}
-              onReset={() => handlePlaceSelect(null)}
-            />
-          ) : (
-            <>
-              <label htmlFor="location" className={styles.label}>
-                장소 검색
-              </label>
-
-              {/* Mobile Trigger Button */}
-              <button
-                type="button"
-                className={styles.mobileSearchTrigger}
-                onClick={() => setIsMobileSearchOpen(true)}
-              >
-                <div className={styles.mobileSearchPlaceholder}>
-                  장소를 입력하세요
-                </div>
-                <div className={styles.mobileSearchIcon}>
-                  <IcSearch width={20} height={20} />
-                  <span>검색</span>
-                </div>
-              </button>
-
-              {/* Desktop Search Component */}
-              <div className={styles.desktopSearchContainer}>
-                <LocationSearch
-                  currentLocation={currentLocation}
-                  onSelectPlace={handlePlaceSelect}
-                />
-              </div>
-            </>
-          )}
-        </div>
-
-        <VisitDateField
-          id="edit-post-visited-on"
-          value={visitedOn}
-          error={visitedOnError}
-          onChange={setVisitedOn}
-        />
-
-        <div className={styles.fieldWrapper}>
-          <label htmlFor="rate" className={styles.label}>
-            평점
-          </label>
-          <div className={styles.ratingContainer}>
-            <Rate value={rating} onChange={setRating} />
-            <RatingBadge score={rating} />
-          </div>
-        </div>
-
-        <div className={styles.fieldWrapper}>
-          <label htmlFor="description" className={styles.label}>
-            상세 설명
-          </label>
-          <Textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-          />
-        </div>
-
-        <div className={styles.fieldWrapper}>
-          <label className={styles.label}>태그</label>
-          {tags.length > 0 ? (
-            <div className={styles.tagChipList}>
-              {tags.map((id) => (
-                <TagChip
-                  key={id}
-                  label={getTagLabel(id)}
-                  selected
-                  onRemove={() => setTags(tags.filter((t) => t !== id))}
-                />
-              ))}
-              <button
-                type="button"
-                className={styles.tagEditBtn}
-                onClick={handleOpenTagPicker}
-              >
-                + 편집
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className={styles.tagAddBtn}
-              onClick={handleOpenTagPicker}
-            >
-              + 태그 추가
-            </button>
-          )}
-        </div>
-
-        <div className={styles.fieldWrapper}>
-          <label htmlFor="picture" className={styles.label}>
-            사진
-          </label>
+          <span className={styles.label}>사진</span>
           <div className={styles.imageList}>
             <input
               type="file"
@@ -260,6 +170,124 @@ export default function EditPostContent({
             ))}
           </div>
         </div>
+
+        <div className={styles.fieldWrapper}>
+          <label htmlFor={contentId} className={styles.label}>
+            한 줄 기록
+          </label>
+          <Textarea
+            id={contentId}
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder="오늘 뭐 먹었어요? 맛은 어땠나요?"
+          />
+        </div>
+
+        <div className={styles.fieldWrapper}>
+          {selectedPlace ? (
+            <SelectedPlace
+              place={selectedPlace}
+              onReset={() => handlePlaceSelect(null)}
+            />
+          ) : (
+            <>
+              <label htmlFor={locationInputId} className={styles.label}>
+                장소 검색 (선택)
+              </label>
+
+              {/* Mobile Trigger Button */}
+              <button
+                type="button"
+                className={styles.mobileSearchTrigger}
+                onClick={() => setIsMobileSearchOpen(true)}
+              >
+                <div className={styles.mobileSearchPlaceholder}>
+                  장소를 입력하세요
+                </div>
+                <div className={styles.mobileSearchIcon}>
+                  <IcSearch width={20} height={20} />
+                  <span>검색</span>
+                </div>
+              </button>
+
+              {/* Desktop Search Component */}
+              <div className={styles.desktopSearchContainer}>
+                <LocationSearch
+                  inputId={locationInputId}
+                  currentLocation={currentLocation}
+                  onSelectPlace={handlePlaceSelect}
+                />
+              </div>
+            </>
+          )}
+        </div>
+
+        <VisitDateField
+          id="edit-post-visited-on"
+          value={visitedOn}
+          error={visitedOnError}
+          onChange={setVisitedOn}
+        />
+
+        <div className={styles.fieldWrapper}>
+          <span className={styles.label}>평점 (선택)</span>
+          <div className={styles.ratingContainer}>
+            <Rate value={rating} onChange={setRating} />
+            {rating > 0 && (
+              <>
+                <RatingBadge score={rating} />
+                <button
+                  type="button"
+                  className={styles.ratingClearButton}
+                  onClick={() => setRating(0)}
+                >
+                  평점 지우기
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className={styles.fieldWrapper}>
+          <label className={styles.label}>태그</label>
+          {tags.length > 0 ? (
+            <div className={styles.tagChipList}>
+              {tags.map((id) => (
+                <TagChip
+                  key={id}
+                  label={getTagLabel(id)}
+                  selected
+                  onRemove={() => setTags(tags.filter((t) => t !== id))}
+                />
+              ))}
+              <button
+                type="button"
+                className={styles.tagEditBtn}
+                onClick={handleOpenTagPicker}
+              >
+                + 편집
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className={styles.tagAddBtn}
+              onClick={handleOpenTagPicker}
+            >
+              + 태그 추가
+            </button>
+          )}
+        </div>
+
+        <VisibilityField
+          id="edit-post-visibility"
+          visibility={visibility}
+          isPlacePublic={isPlacePublic}
+          hasPlace={Boolean(selectedPlace)}
+          error={visibilityError}
+          onVisibilityChange={setVisibility}
+          onIsPlacePublicChange={setIsPlacePublic}
+        />
       </form>
     </>
   );

@@ -36,9 +36,9 @@ export const getVisitedOnError = (
   visitedOn: string,
   today = getSeoulToday(),
 ): string | null => {
-  if (!visitedOn) return '방문일을 선택해 주세요.';
-  if (!isActualIsoDate(visitedOn)) return '올바른 방문일을 입력해 주세요.';
-  if (visitedOn > today) return '방문일은 오늘 이후일 수 없어요.';
+  if (!visitedOn) return '먹은 날을 선택해 주세요.';
+  if (!isActualIsoDate(visitedOn)) return '올바른 날짜를 입력해 주세요.';
+  if (visitedOn > today) return '먹은 날은 오늘 이후일 수 없어요.';
 
   return null;
 };

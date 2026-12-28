@@ -390,10 +390,8 @@ export const reviewPanel = style({
   borderBottom: `1px solid ${vars.colors.background.border}`,
   flexShrink: 0,
 
-  ':focus-visible': {
-    outline: `2px solid ${vars.colors.primary.default}`,
-    outlineOffset: '-2px',
-  },
+  // 화면이 이동할 때 코드가 포커스를 옮기는 영역이라 테두리를 그리지 않는다.
+  outline: 'none',
 
   '@media': {
     'screen and (min-width: 768px)': {
@@ -435,6 +433,12 @@ export const reviewCardHeading = style({
   fontSize: vars.fontSize.sm,
   fontWeight: vars.fontWeight.medium,
   color: vars.colors.text.sub,
+});
+
+export const reviewVisibility = style({
+  marginRight: vars.spacing[2],
+  color: vars.colors.text.sub,
+  fontSize: vars.fontSize.xs,
 });
 
 export const reviewCardEmpty = style({

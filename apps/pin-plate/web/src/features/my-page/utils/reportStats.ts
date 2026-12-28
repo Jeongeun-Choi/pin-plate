@@ -70,7 +70,7 @@ const countPlaces = (posts: Post[]) => {
   const counts = new Map<string, number>();
 
   posts.forEach((post) => {
-    const placeName = post.place_name.trim();
+    const placeName = post.place_name?.trim();
     if (!placeName) return;
 
     counts.set(placeName, (counts.get(placeName) ?? 0) + 1);
@@ -165,7 +165,10 @@ const countAreas = (posts: Post[]) => {
   const counts = new Map<string, number>();
 
   posts.forEach((post) => {
-    const areaName = getAreaNameFromAddress(post.address) ?? post.place_name;
+    if (post.place_name === null) return;
+
+    const areaName =
+      getAreaNameFromAddress(post.address ?? '') ?? post.place_name;
     const metricName = areaName.trim();
     if (!metricName) return;
 

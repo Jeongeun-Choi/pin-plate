@@ -15,7 +15,10 @@ interface PostModalProps {
 
 export const PostModal = memo(
   ({ isOpen, onClose, initialPlace }: PostModalProps) => {
-    const { formState, handlers, submit } = usePostForm(onClose, initialPlace);
+    const { formState, handlers, submit, isSubmitting } = usePostForm(
+      onClose,
+      initialPlace,
+    );
 
     const { resetForm } = handlers;
     const visitCount = formState.existingReviewsForPlace.length;
@@ -28,7 +31,7 @@ export const PostModal = memo(
       <Modal isOpen={isOpen} onClose={onClose}>
         <Modal.FullScreenContainer>
           <Modal.Header>
-            <Modal.Title>맛집 기록</Modal.Title>
+            <Modal.Title>오늘의 기록</Modal.Title>
             <Modal.Close />
           </Modal.Header>
 
@@ -48,9 +51,9 @@ export const PostModal = memo(
             <Button
               onClick={submit}
               size="full"
-              disabled={formState.isUploadingPhotos}
+              disabled={formState.isUploadingPhotos || isSubmitting}
             >
-              등록하기
+              {formState.visibility === 'public' ? '피드에 공유' : '저장하기'}
             </Button>
           </Modal.Footer>
         </Modal.FullScreenContainer>

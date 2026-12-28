@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/utils/supabase/client';
 import { getBetterAuthSession } from '@/features/sign-in/api/auth';
@@ -72,6 +73,7 @@ export default function AuthCallbackPage() {
 
 const AuthCallbackContent = () => {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const isPopup = searchParams.get('popup') === 'true';
   const isBetterAuthCallback = searchParams.get('provider') === 'better-auth';
@@ -106,7 +108,7 @@ const AuthCallbackContent = () => {
         return;
       }
 
-      redirectAfterLogin(userId, router);
+      redirectAfterLogin(userId, router, queryClient);
     };
 
     const handleAuth = async () => {
@@ -186,7 +188,15 @@ const AuthCallbackContent = () => {
       unsubscribeAuthState?.();
       channel?.close();
     };
-  }, [authCode, authError, isBetterAuthCallback, isPopup, nextPath, router]);
+  }, [
+    authCode,
+    authError,
+    isBetterAuthCallback,
+    isPopup,
+    nextPath,
+    queryClient,
+    router,
+  ]);
 
   return <CallbackSpinner />;
 };

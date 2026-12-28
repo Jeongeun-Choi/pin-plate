@@ -122,7 +122,7 @@ export const Header = () => {
 
   return (
     <>
-      <header className={container}>
+      <header className={container} data-place-detail-sheet-boundary>
         {/* Left: Logo & Search */}
         <div className={leftSection}>
           <div className={logoContainer} onClick={() => router.push('/')}>
@@ -204,32 +204,20 @@ export const Header = () => {
         </div>
       </header>
       {currentUser && isShareMapDialogOpen && (
-        <ShareMapDialogLoader
-          ownerId={currentUser.id}
-          onClose={handleShareMapClose}
-        />
+        <ShareMapDialogLoader onClose={handleShareMapClose} />
       )}
     </>
   );
 };
 
 interface ShareMapDialogLoaderProps {
-  ownerId: string;
   onClose: () => void;
 }
 
-const ShareMapDialogLoader = ({
-  ownerId,
-  onClose,
-}: ShareMapDialogLoaderProps) => {
+const ShareMapDialogLoader = ({ onClose }: ShareMapDialogLoaderProps) => {
   const { data: savedPlaces = [] } = usePlaces();
 
   return (
-    <ShareMapDialog
-      isOpen={true}
-      places={savedPlaces}
-      ownerId={ownerId}
-      onClose={onClose}
-    />
+    <ShareMapDialog isOpen={true} places={savedPlaces} onClose={onClose} />
   );
 };

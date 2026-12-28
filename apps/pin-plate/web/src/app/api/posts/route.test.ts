@@ -21,8 +21,12 @@ const {
   mockInsertSelect,
   mockUpdateEqId,
   mockUpdateEqUserId,
+  mockUpdateEqVisibility,
   mockUpdateSelect,
-  mockUpdateSingle,
+  mockUpdateMaybeSingle,
+  mockExistingPost,
+  mockSavedPosts,
+  mockCleanup,
   mockSelect,
   mockSelectEqId,
   mockSelectEqUserId,
@@ -40,8 +44,12 @@ const {
   mockInsertSelect: vi.fn(),
   mockUpdateEqId: vi.fn(),
   mockUpdateEqUserId: vi.fn(),
+  mockUpdateEqVisibility: vi.fn(),
   mockUpdateSelect: vi.fn(),
-  mockUpdateSingle: vi.fn(),
+  mockUpdateMaybeSingle: vi.fn(),
+  mockExistingPost: vi.fn(),
+  mockSavedPosts: vi.fn(),
+  mockCleanup: vi.fn(),
   mockSelect: vi.fn(),
   mockSelectEqId: vi.fn(),
   mockSelectEqUserId: vi.fn(),
@@ -81,6 +89,23 @@ const createPostPayload = (overrides?: Record<string, unknown>) => ({
   ...overrides,
 });
 
+const createExistingPost = (overrides?: Record<string, unknown>) => ({
+  visibility: 'private',
+  visited_on: '2026-09-01',
+  is_place_public: false,
+  place_id: TEST_PLACE_ID,
+  ...overrides,
+});
+
+const NO_PLACE = {
+  place_id: undefined,
+  place_name: null,
+  address: null,
+  lat: null,
+  lng: null,
+  kakao_place_id: null,
+};
+
 const mockAuthenticatedUser = (user: { id: string } | null) => {
   mockGetUser.mockResolvedValue({
     data: { user },
@@ -92,12 +117,20 @@ beforeEach(() => {
   vi.stubEnv('IMAGE_PUBLIC_BASE_URL', TEST_IMAGE_ORIGIN);
   mockInsertSelect.mockResolvedValue({ data: [{ id: 1 }], error: null });
   mockInsert.mockReturnValue({ select: mockInsertSelect });
-  mockUpdateSingle.mockResolvedValue({
-    data: { id: 1, image_urls: [] },
+  mockUpdateMaybeSingle.mockResolvedValue({
+    data: { id: 1, image_urls: [], place_id: TEST_PLACE_ID },
     error: null,
   });
-  mockUpdateSelect.mockReturnValue({ single: mockUpdateSingle });
-  mockUpdateEqUserId.mockReturnValue({ select: mockUpdateSelect });
+  mockUpdateSelect.mockReturnValue({
+    maybeSingle: mockUpdateMaybeSingle,
+  });
+  mockUpdateEqVisibility.mockReturnValue({ select: mockUpdateSelect });
+  mockUpdateEqUserId.mockReturnValue({ eq: mockUpdateEqVisibility });
+  mockExistingPost.mockResolvedValue({
+    data: createExistingPost(),
+    error: null,
+  });
+  mockCleanup.mockResolvedValue({ count: 1, error: null });
   mockUpdateEqId.mockReturnValue({ eq: mockUpdateEqUserId });
   mockUpdate.mockReturnValue({ eq: mockUpdateEqId });
   mockPlaceMaybeSingle.mockResolvedValue({
@@ -114,7 +147,19 @@ beforeEach(() => {
   mockFrom.mockImplementation((table: string) =>
     table === 'places'
       ? { select: mockPlaceSelect }
-      : { insert: mockInsert, update: mockUpdate },
+      : {
+          insert: mockInsert,
+          update: mockUpdate,
+          select: (columns: string) => ({
+            eq: () => ({
+              eq: () => {
+                if (columns === '*') return mockSavedPosts();
+                if (columns === 'id') return mockCleanup();
+                return { maybeSingle: mockExistingPost };
+              },
+            }),
+          }),
+        },
   );
   mockCreateClient.mockResolvedValue({
     auth: { getUser: mockGetUser },
@@ -275,6 +320,77 @@ describe('POST /api/posts', () => {
     expect(response.status).toBe(400);
     expect(mockInsert).not.toHaveBeenCalled();
   });
+
+  it('장소와 별점 없이 저장하고, 공개 범위를 보내지 않으면 나만 보기로 둔다', async () => {
+    mockAuthenticatedUser({ id: 'user-1' });
+
+    const response = await POST(
+      makeRequest(createPostPayload({ ...NO_PLACE, rating: null })) as never,
+    );
+
+    expect(response.status).toBe(200);
+    expect(mockFrom).not.toHaveBeenCalledWith('places');
+    expect(mockInsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        place_id: null,
+        place_name: null,
+        rating: null,
+        visibility: 'private',
+        is_place_public: false,
+      }),
+    );
+  });
+
+  it.each([
+    ['장소 일부만 보냄', { place_name: null }],
+    ['장소 없이 장소 id만 보냄', { ...NO_PLACE, place_id: TEST_PLACE_ID }],
+    ['0점', { rating: 0 }],
+    ['사진 없이 공유', { visibility: 'public', image_keys: [] }],
+    ['오래된 기록 공유', { visibility: 'public', visited_on: '2026-01-01' }],
+    ['빈 기록', { ...NO_PLACE, image_keys: [], content: ' ' }],
+  ])('%s: 400으로 거절한다', async (_name, overrides) => {
+    mockAuthenticatedUser({ id: 'user-1' });
+
+    const response = await POST(
+      makeRequest(createPostPayload(overrides)) as never,
+    );
+
+    expect(response.status).toBe(400);
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it('공유한 글의 장소는 직접 켰을 때만 공개한다', async () => {
+    mockAuthenticatedUser({ id: 'user-1' });
+
+    await POST(
+      makeRequest(createPostPayload({ visibility: 'public' })) as never,
+    );
+    await POST(
+      makeRequest(
+        createPostPayload({ visibility: 'public', is_place_public: true }),
+      ) as never,
+    );
+
+    expect(mockInsert.mock.calls.map(([post]) => post.is_place_public)).toEqual(
+      [false, true],
+    );
+  });
+
+  it('같은 요청이 다시 오면 이미 저장한 글을 돌려준다', async () => {
+    mockAuthenticatedUser({ id: 'user-1' });
+    mockInsertSelect.mockResolvedValue({
+      data: null,
+      error: { code: '23505', message: 'duplicate' },
+    });
+    mockSavedPosts.mockResolvedValue({ data: [{ id: 7 }], error: null });
+
+    const response = await POST(
+      makeRequest(createPostPayload({ client_id: TEST_PLACE_ID })) as never,
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([{ id: 7 }]);
+  });
 });
 
 describe('PATCH /api/posts', () => {
@@ -297,7 +413,10 @@ describe('PATCH /api/posts', () => {
       }),
     );
     expect(mockUpdate).toHaveBeenCalledWith(
-      expect.not.objectContaining({ visited_on: expect.anything() }),
+      expect.objectContaining({
+        visited_on: '2026-09-01',
+        visibility: 'private',
+      }),
     );
     expect(mockUpdateEqId).toHaveBeenCalledWith('id', 1);
     expect(mockUpdateEqUserId).toHaveBeenCalledWith('user_id', 'user-1');
@@ -319,5 +438,87 @@ describe('PATCH /api/posts', () => {
     expect(mockUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ visited_on: '2026-09-15' }),
     );
+  });
+
+  it('이전 화면의 수정 요청은 공유 상태를 바꾸지 않는다', async () => {
+    mockAuthenticatedUser({ id: 'user-1' });
+    mockExistingPost.mockResolvedValue({
+      data: createExistingPost({ visibility: 'public', is_place_public: true }),
+      error: null,
+    });
+
+    const response = await PATCH(
+      makeRequest({ id: 1, payload: createPostPayload() }) as never,
+    );
+
+    expect(response.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ visibility: 'public', is_place_public: true }),
+    );
+  });
+
+  it('공유한 글은 날짜를 바꿀 수 없고 다시 나만 보기로 돌릴 수 있다', async () => {
+    mockAuthenticatedUser({ id: 'user-1' });
+    mockExistingPost.mockResolvedValue({
+      data: createExistingPost({ visibility: 'public', is_place_public: true }),
+      error: null,
+    });
+
+    const dateChange = await PATCH(
+      makeRequest({
+        id: 1,
+        payload: createPostPayload({ visited_on: '2026-09-02' }),
+      }) as never,
+    );
+    const madePrivate = await PATCH(
+      makeRequest({
+        id: 1,
+        payload: createPostPayload({
+          visibility: 'private',
+          is_place_public: true,
+        }),
+      }) as never,
+    );
+
+    expect(dateChange.status).toBe(400);
+    expect(madePrivate.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        visibility: 'private',
+        is_place_public: false,
+      }),
+    );
+  });
+
+  it('없는 글은 404, 그사이 공개 범위가 바뀐 글은 409다', async () => {
+    mockAuthenticatedUser({ id: 'user-1' });
+    const request = () =>
+      makeRequest({ id: 1, payload: createPostPayload() }) as never;
+
+    mockUpdateMaybeSingle.mockResolvedValue({ data: null, error: null });
+    expect((await PATCH(request())).status).toBe(409);
+    expect(mockUpdateEqVisibility).toHaveBeenCalledWith(
+      'visibility',
+      'private',
+    );
+
+    mockExistingPost.mockResolvedValue({ data: null, error: null });
+    expect((await PATCH(request())).status).toBe(404);
+  });
+
+  it('장소를 빼면 기록이 없어진 장소인지 확인하고, 정리에 실패해도 저장은 성공한다', async () => {
+    mockAuthenticatedUser({ id: 'user-1' });
+    mockUpdateMaybeSingle.mockResolvedValue({
+      data: { id: 1, place_id: null },
+      error: null,
+    });
+    mockCleanup.mockResolvedValue({ count: null, error: { message: 'down' } });
+
+    const response = await PATCH(
+      makeRequest({ id: 1, payload: createPostPayload(NO_PLACE) }) as never,
+    );
+
+    expect(response.status).toBe(200);
+    expect(mockCleanup).toHaveBeenCalledOnce();
   });
 });

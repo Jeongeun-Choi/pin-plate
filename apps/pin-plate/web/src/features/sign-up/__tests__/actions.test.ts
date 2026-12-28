@@ -18,6 +18,9 @@ const {
   mockFrom,
   mockCreateClient,
   mockCreateAdminClient,
+  mockUserLookup,
+  mockAccountLookup,
+  mockEq,
 } = vi.hoisted(() => ({
   mockSignUp: vi.fn(),
   mockSignOut: vi.fn(),
@@ -25,7 +28,24 @@ const {
   mockFrom: vi.fn(),
   mockCreateClient: vi.fn(),
   mockCreateAdminClient: vi.fn(),
+  mockUserLookup: vi.fn(),
+  mockAccountLookup: vi.fn(),
+  mockEq: vi.fn(),
 }));
+
+const makeLookupQuery = (lookup: () => unknown) => {
+  const query = {
+    select: () => query,
+    eq: (column: string, value: string) => {
+      mockEq(column, value);
+      return query;
+    },
+    limit: () => query,
+    maybeSingle: lookup,
+  };
+
+  return query;
+};
 
 const initialState: SignupState = {
   error: '',
@@ -60,7 +80,13 @@ beforeEach(() => {
   });
   mockSignOut.mockResolvedValue({ error: null });
   mockUpsert.mockResolvedValue({ error: null });
-  mockFrom.mockReturnValue({ upsert: mockUpsert });
+  mockUserLookup.mockResolvedValue({ data: null, error: null });
+  mockAccountLookup.mockResolvedValue({ data: null, error: null });
+  mockFrom.mockImplementation((table: string) => {
+    if (table === 'user') return makeLookupQuery(mockUserLookup);
+    if (table === 'account') return makeLookupQuery(mockAccountLookup);
+    return { upsert: mockUpsert };
+  });
   mockCreateClient.mockResolvedValue({
     auth: {
       signUp: mockSignUp,
@@ -186,5 +212,63 @@ describe('signup', () => {
       error: '프로필 생성에 실패했습니다. 다시 시도해주세요.',
     });
     expect(mockSignOut).not.toHaveBeenCalled();
+  });
+
+  it('guides Google users to Google login without signing up', async () => {
+    mockUserLookup.mockResolvedValue({
+      data: { id: 'google-user' },
+      error: null,
+    });
+    mockAccountLookup.mockResolvedValue({
+      data: { id: 'account-1' },
+      error: null,
+    });
+
+    const result = await signup(initialState, makeSignupFormData());
+
+    expect(result.fieldErrors).toEqual({
+      email: '이미 가입된 이메일이에요. Google로 로그인해 주세요.',
+    });
+    expect(mockEq).toHaveBeenCalledWith('email', 'user@example.com');
+    expect(mockEq).toHaveBeenCalledWith('providerId', 'google');
+    expect(mockSignUp).not.toHaveBeenCalled();
+  });
+
+  it('shows the duplicate email message for a mirrored email user', async () => {
+    mockUserLookup.mockResolvedValue({
+      data: { id: 'email-user' },
+      error: null,
+    });
+
+    const result = await signup(initialState, makeSignupFormData());
+
+    expect(result.fieldErrors).toEqual({ email: '이미 가입된 이메일입니다.' });
+    expect(mockSignUp).not.toHaveBeenCalled();
+  });
+
+  it('does not sign up when the email lookup fails', async () => {
+    mockUserLookup.mockResolvedValue({
+      data: null,
+      error: { message: 'lookup failed' },
+    });
+
+    const result = await signup(initialState, makeSignupFormData());
+
+    expect(result).toEqual({
+      error: '가입 정보를 확인하지 못했어요. 잠시 후 다시 시도해주세요.',
+    });
+    expect(mockSignUp).not.toHaveBeenCalled();
+  });
+
+  it('creates no profile when Supabase hides an existing email', async () => {
+    mockSignUp.mockResolvedValue({
+      data: { user: { id: 'fake-user', identities: [] }, session: null },
+      error: null,
+    });
+
+    const result = await signup(initialState, makeSignupFormData());
+
+    expect(result.fieldErrors).toEqual({ email: '이미 가입된 이메일입니다.' });
+    expect(mockUpsert).not.toHaveBeenCalled();
   });
 });

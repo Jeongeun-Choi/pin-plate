@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getNearbyRestaurants } from '../api/getNearbyRestaurants';
+import { SearchRateLimitError } from '../api/searchRateLimit';
 import { mapKeys } from '../mapKeys';
 
 export const useNearbyRestaurants = (
@@ -9,5 +10,7 @@ export const useNearbyRestaurants = (
     queryKey: mapKeys.nearbyRestaurants(coords?.lat, coords?.lng),
     queryFn: () => getNearbyRestaurants(coords!.lat, coords!.lng),
     enabled: !!coords,
+    retry: (failureCount, error) =>
+      !(error instanceof SearchRateLimitError) && failureCount < 3,
   });
 };

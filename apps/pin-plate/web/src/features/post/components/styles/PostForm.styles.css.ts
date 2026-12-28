@@ -24,7 +24,7 @@ export const fieldWrapper = style({
 
 export const ratingContainer = style({
   padding: '20px 0px',
-  height: '150px',
+  minHeight: '150px',
   display: 'flex',
   flexDirection: 'column',
   justifyContent: 'center',
@@ -126,5 +126,16 @@ export const tagEditBtn = style({
   color: vars.colors.text.sub,
   backgroundColor: 'transparent',
   border: `1.5px solid ${vars.colors.background.border}`,
+  cursor: 'pointer',
+});
+
+export const ratingClearButton = style({
+  minHeight: '44px',
+  padding: `0 ${vars.spacing[4]}`,
+  border: 'none',
+  background: 'transparent',
+  color: vars.colors.text.sub,
+  fontSize: vars.fontSize.sm,
+  textDecoration: 'underline',
   cursor: 'pointer',
 });

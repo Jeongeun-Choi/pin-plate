@@ -5,6 +5,10 @@ import { useAtom, useSetAtom } from 'jotai';
 import { Spinner, IcDismiss } from '@pin-plate/ui';
 import { clickedMapInfoAtom, selectedSearchPlaceAtom } from '../atoms';
 import { useNearbyRestaurants } from '../hooks/useNearbyRestaurants';
+import {
+  SEARCH_RATE_LIMIT_MESSAGE,
+  SearchRateLimitError,
+} from '../api/searchRateLimit';
 import { isPostModalOpenAtom, prefillPlaceAtom } from '@/features/post/atoms';
 import { useCreatePlace } from '@/features/place/hooks/useCreatePlace';
 import { useDeletePlace } from '@/features/place/hooks/useDeletePlace';
@@ -40,8 +44,11 @@ export default function PlaceDetailSheet() {
       ? { lat: clickedInfo.lat, lng: clickedInfo.lng }
       : null;
 
-  const { data: nearbyRestaurants, isLoading: isNearbyRestaurantsLoading } =
-    useNearbyRestaurants(coords);
+  const {
+    data: nearbyRestaurants,
+    isLoading: isNearbyRestaurantsLoading,
+    error: nearbyRestaurantsError,
+  } = useNearbyRestaurants(coords);
 
   const displayPlaces = selectedSearchPlace
     ? [selectedSearchPlace]
@@ -172,7 +179,11 @@ export default function PlaceDetailSheet() {
             />
           ) : (
             <div className={s.emptyContainer}>
-              <span className={s.emptyText}>주변에 음식점이 없습니다.</span>
+              <span className={s.emptyText}>
+                {nearbyRestaurantsError instanceof SearchRateLimitError
+                  ? `${SEARCH_RATE_LIMIT_MESSAGE.title}. ${SEARCH_RATE_LIMIT_MESSAGE.description}`
+                  : '주변에 음식점이 없습니다.'}
+              </span>
             </div>
           )}
         </div>

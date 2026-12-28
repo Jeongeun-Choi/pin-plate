@@ -9,7 +9,7 @@ import * as styles from './styles/PostDetailModal.styles.css';
 
 interface Props {
   imageUrls: string[];
-  placeName: string;
+  placeName: string | null;
 }
 
 export const PostImageCarousel = ({ imageUrls, placeName }: Props) => {
@@ -20,6 +20,8 @@ export const PostImageCarousel = ({ imageUrls, placeName }: Props) => {
     containScroll: 'trimSnaps',
     loop: false,
   });
+
+  const imageSubject = placeName ?? '음식';
 
   const trustedImageUrls = useMemo(
     () =>
@@ -80,7 +82,7 @@ export const PostImageCarousel = ({ imageUrls, placeName }: Props) => {
       <div className={styles.imageContainer}>
         <Image
           src={trustedImageUrls[0]}
-          alt={`${placeName} 사진`}
+          alt={`${imageSubject} 사진`}
           fill
           sizes="(min-width: 768px) 450px, 100vw"
           className={styles.postImage}
@@ -94,7 +96,7 @@ export const PostImageCarousel = ({ imageUrls, placeName }: Props) => {
     <div
       className={styles.imageContainer}
       role="region"
-      aria-label={`${placeName} 사진 슬라이더`}
+      aria-label={`${imageSubject} 사진 슬라이더`}
     >
       <div className={styles.carouselViewport} ref={emblaRef}>
         <div className={styles.carouselContainer}>
@@ -102,7 +104,7 @@ export const PostImageCarousel = ({ imageUrls, placeName }: Props) => {
             <div className={styles.carouselSlide} key={`${imageUrl}-${index}`}>
               <Image
                 src={imageUrl}
-                alt={`${placeName} 사진 ${index + 1}`}
+                alt={`${imageSubject} 사진 ${index + 1}`}
                 fill
                 sizes="(min-width: 768px) 450px, 100vw"
                 className={styles.postImage}

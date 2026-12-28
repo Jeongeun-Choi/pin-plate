@@ -30,6 +30,8 @@ const createPostPayload = (): CreatePostPayload => ({
   kakao_place_id: 'kakao-1',
   user_id: 'user-1',
   tags: [],
+  visibility: 'private',
+  is_place_public: false,
 });
 
 describe('useCreatePost', () => {

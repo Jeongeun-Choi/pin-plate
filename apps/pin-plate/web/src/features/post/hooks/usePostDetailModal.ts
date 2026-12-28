@@ -16,7 +16,8 @@ export const usePostDetailModal = (id: string) => {
   const placeUuid = initialPost.place_id;
   const isUuidTimeline = placeUuid !== null;
   const kakaoPlaceId = initialPost.kakao_place_id;
-  const placeName = initialPost.place_name;
+  const hasPlace = initialPost.place_name !== null;
+  const placeName = initialPost.place_name ?? '장소 없는 기록';
   const {
     data: uuidReviewPages,
     fetchNextPage: fetchNextUuidPage,
@@ -112,6 +113,7 @@ export const usePostDetailModal = (id: string) => {
   );
 
   return {
+    hasPlace,
     placeName,
     visitCount,
     isUuidTimeline,

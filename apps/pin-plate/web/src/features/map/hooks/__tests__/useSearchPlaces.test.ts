@@ -1,4 +1,4 @@
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
 import { Provider } from 'jotai';
@@ -6,10 +6,15 @@ import { useAtomValue } from 'jotai';
 import { useSearchPlaces } from '../useSearchPlaces';
 import { searchPlacesAtom, selectedSearchPlaceAtom } from '../../atoms';
 import { Place } from '@/features/post/types/search';
+import { ToastProvider } from '@/providers/ToastProvider';
 
 const createWrapper = () => {
   const Wrapper = ({ children }: { children: React.ReactNode }) =>
-    React.createElement(Provider, null, children);
+    React.createElement(
+      Provider,
+      null,
+      React.createElement(ToastProvider, null, children),
+    );
   return Wrapper;
 };
 
@@ -84,6 +89,22 @@ describe('useSearchPlaces', () => {
     });
 
     expect(result.current.places).toEqual([]);
+  });
+
+  it('429 응답이면 검색 제한 토스트를 표시한다', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 429 });
+
+    const { result } = renderHook(() => useSearchPlaces(), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      await result.current.searchPlaces('맛집');
+    });
+
+    expect(
+      await screen.findByText('검색을 잠시 쉬어야 해요'),
+    ).toBeInTheDocument();
   });
 
   it('clearSearchPlaces 호출 시 atom을 초기화한다', async () => {

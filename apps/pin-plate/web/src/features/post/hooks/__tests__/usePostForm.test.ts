@@ -267,36 +267,192 @@ describe('usePostForm', () => {
     ).toBeInTheDocument();
   });
 
-  it('장소를 선택하지 않고 submit하면 토스트를 표시한다', async () => {
+  it('공개 범위를 고르지 않으면 저장하지 않고 이유를 알린다', async () => {
     const { result } = renderHook(() => usePostForm(), {
       wrapper: createWrapper(),
     });
 
+    act(() => {
+      result.current.handlers.setContent('라면');
+    });
     await act(async () => {
       await result.current.submit();
     });
 
-    expect(
-      await screen.findByText('방문한 장소를 선택해 주세요'),
-    ).toBeInTheDocument();
+    expect(result.current.formState.visibilityError).toBe(
+      '공개 범위를 골라 주세요.',
+    );
     expect(mockCreatePost).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.handlers.setVisibility('private');
+    });
+    expect(result.current.formState.visibilityError).toBeNull();
   });
 
-  it('별점 없이 submit하면 토스트를 표시한다', async () => {
+  it('장소와 별점이 없는 글은 null로 저장하고 리스트 안내를 보여준다', async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: 'user-123' });
+    mockCreatePost.mockResolvedValueOnce({});
+    const { result } = renderHook(() => usePostForm(), {
+      wrapper: createWrapper(),
+    });
+
+    act(() => {
+      result.current.handlers.setContent('집에서 끓인 라면');
+      result.current.handlers.setVisibility('private');
+    });
+    await act(async () => {
+      await result.current.submit();
+    });
+
+    expect(mockCreatePost).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rating: null,
+        place_name: null,
+        address: null,
+        lat: null,
+        lng: null,
+        kakao_place_id: null,
+        visibility: 'private',
+        is_place_public: false,
+      }),
+    );
+    expect(
+      await screen.findByText('목록에서 볼 수 있어요.'),
+    ).toBeInTheDocument();
+    expect(result.current.formState.visibility).toBeNull();
+  });
+
+  it.each([
+    ['사진 없이', getSeoulToday(), 0, '피드에 공유하려면 사진이 필요해요.'],
+    [
+      '어제보다 오래된 날짜로',
+      '2020-01-01',
+      1,
+      '오늘이나 어제 먹은 기록만 피드에 공유할 수 있어요.',
+    ],
+  ])(
+    '%s 피드에 공유하면 이유를 보여주고 저장하지 않는다',
+    async (_case, visitedOn, photoCount, message) => {
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              urls: [
+                {
+                  fileName: 'a.jpg',
+                  url: 'https://s3.example.com/a.jpg',
+                  fields: {},
+                  objectUrl: `${TEST_IMAGE_ORIGIN}/a.jpg`,
+                },
+              ],
+            }),
+        })
+        .mockResolvedValueOnce({ ok: true });
+      const { result } = renderHook(() => usePostForm(), {
+        wrapper: createWrapper(),
+      });
+
+      if (photoCount > 0) {
+        await act(async () => {
+          await result.current.handlers.handleUploadAndSetImages([
+            new File(['a'], 'a.jpg', { type: 'image/jpeg' }),
+          ]);
+        });
+      }
+      act(() => {
+        result.current.handlers.setContent('라면');
+        result.current.handlers.setVisitedOn(visitedOn);
+        result.current.handlers.setVisibility('public');
+      });
+      await act(async () => {
+        await result.current.submit();
+      });
+
+      expect(result.current.formState.visibilityError).toBe(message);
+      expect(mockCreatePost).not.toHaveBeenCalled();
+    },
+  );
+
+  it('저장에 실패해 다시 시도하면 같은 client_id를 보내고 성공 후에는 바꾼다', async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: 'user-123' });
+    mockCreatePost
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue({});
+    const { result } = renderHook(() => usePostForm(), {
+      wrapper: createWrapper(),
+    });
+    const fillAndSubmit = async () => {
+      act(() => {
+        result.current.handlers.setContent('라면');
+        result.current.handlers.setVisibility('private');
+      });
+      await act(async () => {
+        await result.current.submit();
+      });
+    };
+
+    await fillAndSubmit();
+    await fillAndSubmit();
+    await fillAndSubmit();
+
+    const clientIds = mockCreatePost.mock.calls.map(
+      ([payload]) => payload.client_id,
+    );
+    expect(clientIds[0]).toEqual(expect.any(String));
+    expect(clientIds[1]).toBe(clientIds[0]);
+    expect(clientIds[2]).not.toBe(clientIds[0]);
+  });
+
+  it('저장 중에 다시 submit해도 한 번만 저장한다', async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: 'user-123' });
+    let finishSave: (value: unknown) => void = () => {};
+    mockCreatePost.mockReturnValue(
+      new Promise((resolve) => {
+        finishSave = resolve;
+      }),
+    );
+    const { result } = renderHook(() => usePostForm(), {
+      wrapper: createWrapper(),
+    });
+    act(() => {
+      result.current.handlers.setContent('라면');
+      result.current.handlers.setVisibility('private');
+    });
+
+    let firstSubmit: Promise<void> = Promise.resolve();
+    await act(async () => {
+      firstSubmit = result.current.submit();
+    });
+    expect(result.current.isSubmitting).toBe(true);
+    await act(async () => {
+      await result.current.submit();
+    });
+    await act(async () => {
+      finishSave({});
+      await firstSubmit;
+    });
+
+    expect(mockCreatePost).toHaveBeenCalledTimes(1);
+    expect(result.current.isSubmitting).toBe(false);
+  });
+
+  it('장소를 바꾸면 장소도 공개가 꺼진다', () => {
     const { result } = renderHook(() => usePostForm(), {
       wrapper: createWrapper(),
     });
 
     act(() => {
       result.current.handlers.handlePlaceSelect(createMockPlace());
+      result.current.handlers.setIsPlacePublic(true);
     });
+    expect(result.current.formState.isPlacePublic).toBe(true);
 
-    await act(async () => {
-      await result.current.submit();
+    act(() => {
+      result.current.handlers.handlePlaceSelect(createMockPlace({ id: '456' }));
     });
-
-    expect(await screen.findByText('별점을 입력해 주세요')).toBeInTheDocument();
-    expect(mockCreatePost).not.toHaveBeenCalled();
+    expect(result.current.formState.isPlacePublic).toBe(false);
   });
 
   it('미래 방문일은 submit하지 않고 필드 오류로 표시한다', async () => {
@@ -315,7 +471,7 @@ describe('usePostForm', () => {
     });
 
     expect(result.current.formState.visitedOnError).toBe(
-      '방문일은 오늘 이후일 수 없어요.',
+      '먹은 날은 오늘 이후일 수 없어요.',
     );
     expect(mockCreatePost).not.toHaveBeenCalled();
   });
@@ -354,6 +510,7 @@ describe('usePostForm', () => {
       result.current.handlers.handlePlaceSelect(createMockPlace());
       result.current.handlers.setRating(4);
       result.current.handlers.setContent('맛있어요');
+      result.current.handlers.setVisibility('private');
     });
 
     await act(async () => {

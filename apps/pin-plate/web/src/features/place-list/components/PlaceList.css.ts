@@ -60,6 +60,7 @@ export const sortDropdown = style({
 export const sortDropdownMenu = style({
   minWidth: '96px',
   left: 'auto',
+  whiteSpace: 'nowrap',
 });
 
 export const filterControlRow = style({
@@ -141,6 +142,10 @@ export const reviewCount = style({
   color: '#4a4a4a',
 });
 
+export const countText = style({
+  whiteSpace: 'nowrap',
+});
+
 // --- Main Content / Grid ---
 export const contentWrapper = style({
   flex: 1,
@@ -157,7 +162,7 @@ export const contentWrapper = style({
 
 export const grid = style({
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))',
   gap: '24px',
   width: '100%',
   alignContent: 'start',

@@ -1,17 +1,18 @@
-import { getAuthenticatedUser } from '@/app/api/_utils/auth';
+import { requireUser } from '@/app/api/_utils/auth';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { NextResponse } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from './route';
 import { decodeVisitCursor, encodeVisitCursor } from './visitCursor';
 
 vi.mock('@/app/api/_utils/auth', () => ({
-  getAuthenticatedUser: vi.fn(),
+  requireUser: vi.fn(),
 }));
 vi.mock('@/utils/supabase/admin', () => ({
   createAdminClient: vi.fn(),
 }));
 
-const mockGetAuthenticatedUser = vi.mocked(getAuthenticatedUser);
+const mockRequireUser = vi.mocked(requireUser);
 const mockCreateAdminClient = vi.mocked(createAdminClient);
 
 const PLACE_ID = '11111111-1111-4111-8111-111111111111';
@@ -87,12 +88,18 @@ const callGet = (query = '', placeId = PLACE_ID) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockGetAuthenticatedUser.mockResolvedValue({ id: 'user-1' });
+  mockRequireUser.mockResolvedValue({
+    user: { id: 'user-1' },
+    response: null,
+  });
 });
 
 describe('GET /api/places/:placeId/visits', () => {
   it('returns 401 before accessing data for an unauthenticated request', async () => {
-    mockGetAuthenticatedUser.mockResolvedValue(null);
+    mockRequireUser.mockResolvedValue({
+      user: null,
+      response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
+    });
 
     const response = await callGet();
 

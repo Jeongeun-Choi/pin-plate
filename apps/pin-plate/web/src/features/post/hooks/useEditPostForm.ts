@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useUpdatePost } from './useUpdatePost';
 import type { Place } from '../types/search';
-import type { CreatePostPayload, Post } from '../types/post';
+import type { CreatePostPayload, Post, PostVisibility } from '../types/post';
+import { getPostRuleError } from '../utils/postRules';
+import { PostUpdateError } from '../api/updatePost';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
 import { compressImages } from '../utils/compressImages';
 import { sanitizeTags } from '../constants/tags';
@@ -48,6 +50,25 @@ const getInitialPhotoReferences = (post: Post): UploadedPhoto[] =>
     url: imageUrl,
   }));
 
+const getInitialPlace = (post: Post): Place | null => {
+  if (post.place_name === null) return null;
+
+  return {
+    id: post.kakao_place_id ?? '',
+    place_name: post.place_name,
+    address_name: post.address ?? '',
+    road_address_name: post.address ?? '',
+    x: String(post.lng),
+    y: String(post.lat),
+    phone: '',
+    category_group_code: '',
+    category_group_name: '',
+    category_name: '',
+    distance: '',
+    place_url: '',
+  };
+};
+
 const appendPresignedPostFields = (
   formData: FormData,
   fields: Record<string, string>,
@@ -72,20 +93,19 @@ export const useEditPostForm = (
     getInitialPhotoReferences(initialData),
   );
   const [tags, setTags] = useState<string[]>(initialData.tags ?? []);
-  const [selectedPlace, setSelectedPlace] = useState<Place | null>({
-    id: initialData.kakao_place_id,
-    place_name: initialData.place_name,
-    address_name: initialData.address,
-    road_address_name: initialData.address,
-    x: String(initialData.lng),
-    y: String(initialData.lat),
-    phone: '', // Optional or empty if not stored
-    category_group_code: '',
-    category_group_name: '',
-    category_name: '',
-    distance: '',
-    place_url: '',
-  });
+  const [selectedPlace, setSelectedPlace] = useState<Place | null>(() =>
+    getInitialPlace(initialData),
+  );
+  const [visibility, setVisibility] = useState<PostVisibility>(
+    initialData.visibility ?? 'private',
+  );
+  const [isPlacePublic, setIsPlacePublic] = useState(
+    initialData.is_place_public ?? false,
+  );
+  const [visibilityError, setVisibilityError] = useState<string | null>(null);
+
+  const isSubmittingRef = useRef(false);
+  const isOutdatedRef = useRef(false);
 
   const { location: currentLocation, fetchLocation: fetchCurrentLocation } =
     useCurrentLocation();
@@ -107,14 +127,28 @@ export const useEditPostForm = (
 
   const handlePlaceSelect = (place: Place | null) => {
     setSelectedPlace(place);
+    setIsPlacePublic(false);
+    setVisibilityError(null);
+  };
+
+  const handleContentChange = (nextContent: string) => {
+    setContent(nextContent);
+    setVisibilityError(null);
+  };
+
+  const handleVisibilityChange = (nextVisibility: PostVisibility) => {
+    setVisibility(nextVisibility);
+    setVisibilityError(null);
   };
 
   const handleVisitedOnChange = (nextVisitedOn: string) => {
     setVisitedOn(nextVisitedOn);
     setVisitedOnError(null);
+    setVisibilityError(null);
   };
 
   const handleUploadAndSetImages = async (fileList: File[]) => {
+    setVisibilityError(null);
     const remainingSlots = 5 - photoReferences.length;
     if (fileList.length > remainingSlots) {
       showErrorToast({
@@ -202,22 +236,21 @@ export const useEditPostForm = (
   };
 
   const handleRemovePhoto = (index: number) => {
+    setVisibilityError(null);
     setPhotoReferences((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const showOutdatedToast = () => {
+    showErrorToast({
+      title: '다른 곳에서 기록이 바뀌었어요',
+      description: '닫고 다시 연 뒤 수정해 주세요.',
+    });
+  };
+
   const handleSubmit = async () => {
-    if (!selectedPlace) {
-      showErrorToast({
-        title: '방문한 장소를 선택해 주세요',
-        description: '장소를 선택한 뒤 게시글을 수정할 수 있어요.',
-      });
-      return;
-    }
-    if (rating === 0) {
-      showErrorToast({
-        title: '별점을 입력해 주세요',
-        description: '방문 경험을 별점으로 남겨 주세요.',
-      });
+    if (isSubmittingRef.current) return;
+    if (isOutdatedRef.current) {
+      showOutdatedToast();
       return;
     }
     const nextVisitedOnError = getVisitedOnError(visitedOn);
@@ -225,21 +258,43 @@ export const useEditPostForm = (
       setVisitedOnError(nextVisitedOnError);
       return;
     }
+    const ruleError = getPostRuleError({
+      visibility,
+      visitedOn,
+      content,
+      photoCount: photoUrls.length,
+      hasPlace: Boolean(selectedPlace),
+      previous: {
+        visibility: initialData.visibility ?? 'private',
+        visitedOn: initialData.visited_on,
+      },
+    });
+    if (ruleError) {
+      setVisibilityError(ruleError);
+      return;
+    }
+
+    isSubmittingRef.current = true;
 
     try {
       const payload: CreatePostPayload = {
         content,
-        rating,
+        rating: rating > 0 ? rating : null,
         visited_on: visitedOn,
         image_urls: photoUrls,
         image_keys: photoKeys,
-        place_name: selectedPlace.place_name,
-        address: selectedPlace.road_address_name || selectedPlace.address_name,
-        lat: parseFloat(selectedPlace.y),
-        lng: parseFloat(selectedPlace.x),
-        kakao_place_id: selectedPlace.id,
+        place_name: selectedPlace?.place_name ?? null,
+        address: selectedPlace
+          ? selectedPlace.road_address_name || selectedPlace.address_name
+          : null,
+        lat: selectedPlace ? parseFloat(selectedPlace.y) : null,
+        lng: selectedPlace ? parseFloat(selectedPlace.x) : null,
+        kakao_place_id: selectedPlace?.id || null,
         user_id: initialData.user_id,
         tags: sanitizeTags(tags),
+        visibility,
+        is_place_public:
+          visibility === 'public' && Boolean(selectedPlace) && isPlacePublic,
       };
 
       if (options?.onSubmitOverride) {
@@ -259,6 +314,12 @@ export const useEditPostForm = (
     } catch (error: unknown) {
       console.error('Update Post Error:', error);
 
+      if (error instanceof PostUpdateError && error.status === 409) {
+        isOutdatedRef.current = true;
+        showOutdatedToast();
+        return;
+      }
+
       // Supabase error handling
       const err = error as { code?: string; message?: string };
       if (err?.code) {
@@ -272,6 +333,8 @@ export const useEditPostForm = (
           description: err?.message || '알 수 없는 오류가 발생했어요.',
         });
       }
+    } finally {
+      isSubmittingRef.current = false;
     }
   };
 
@@ -285,10 +348,15 @@ export const useEditPostForm = (
       tags,
       selectedPlace,
       currentLocation,
+      visibility,
+      isPlacePublic,
+      visibilityError,
     },
     handlers: {
-      setContent,
+      setContent: handleContentChange,
       setRating,
+      setVisibility: handleVisibilityChange,
+      setIsPlacePublic,
       setVisitedOn: handleVisitedOnChange,
       setTags,
       handleUploadAndSetImages,

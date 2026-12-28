@@ -6,10 +6,14 @@ import { createTestQueryClient } from '@/test-utils';
 import { placeKeys } from '@/features/place/placeKeys';
 import { postKeys } from '../../postKeys';
 import { useUpdatePost } from '../useUpdatePost';
+import { PostUpdateError } from '../../api/updatePost';
 
 const { mockUpdatePost } = vi.hoisted(() => ({ mockUpdatePost: vi.fn() }));
 
-vi.mock('../../api/updatePost', () => ({ updatePost: mockUpdatePost }));
+vi.mock('../../api/updatePost', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../api/updatePost')>()),
+  updatePost: mockUpdatePost,
+}));
 
 describe('useUpdatePost', () => {
   beforeEach(() => {
@@ -40,6 +44,8 @@ describe('useUpdatePost', () => {
           kakao_place_id: 'kakao-1',
           user_id: 'user-1',
           tags: [],
+          visibility: 'private',
+          is_place_public: false,
         },
       });
     });
@@ -52,6 +58,29 @@ describe('useUpdatePost', () => {
     });
     expect(invalidateQueriesSpy).toHaveBeenCalledWith({
       queryKey: [...postKeys.all, 'by-place'],
+    });
+    expect(invalidateQueriesSpy).toHaveBeenCalledWith({
+      queryKey: placeKeys.all,
+    });
+  });
+
+  it('다른 곳에서 바뀌어 409가 오면 기록과 장소를 다시 불러온다', async () => {
+    const queryClient = createTestQueryClient();
+    const invalidateQueriesSpy = vi.spyOn(queryClient, 'invalidateQueries');
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children);
+
+    mockUpdatePost.mockRejectedValueOnce(new PostUpdateError(409));
+    const { result } = renderHook(() => useUpdatePost(), { wrapper });
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ id: 1, payload: {} }),
+      ).rejects.toBeInstanceOf(PostUpdateError);
+    });
+
+    expect(invalidateQueriesSpy).toHaveBeenCalledWith({
+      queryKey: postKeys.all,
     });
     expect(invalidateQueriesSpy).toHaveBeenCalledWith({
       queryKey: placeKeys.all,

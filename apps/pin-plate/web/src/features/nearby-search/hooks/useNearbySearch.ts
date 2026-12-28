@@ -9,6 +9,7 @@ import {
   nearbySearchCuisineAtom,
   nearbySearchRadiusKmAtom,
 } from '@/features/map/atoms';
+import { SearchRateLimitError } from '@/features/map/api/searchRateLimit';
 
 const fetchNearbyPlaces = async (
   lat: number,
@@ -20,6 +21,7 @@ const fetchNearbyPlaces = async (
   const res = await fetch(
     `/api/search/nearby?x=${lng}&y=${lat}&radius=${radiusMeters}&cuisine=${cuisine}`,
   );
+  if (res.status === 429) throw new SearchRateLimitError();
   if (!res.ok) throw new Error('fetch_failed');
   const data: unknown = await res.json();
   return (data as { documents: Place[] }).documents ?? [];

@@ -1,8 +1,12 @@
-import { useRef, useState, KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, KeyboardEvent } from 'react';
 import { Place, PlaceSearchResponse } from '../types/search';
 import * as styles from './styles/LocationSearch.css';
 import { IcSearch, IcMarker, Input, Spinner } from '@pin-plate/ui';
 import { useToast } from '@/providers/ToastProvider';
+import {
+  SEARCH_RATE_LIMIT_MESSAGE,
+  SearchRateLimitError,
+} from '@/features/map/api/searchRateLimit';
 
 interface LocationSearchProps {
   inputId?: string;
@@ -19,6 +23,7 @@ const LocationSearch = ({
   const [isLoading, setIsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const locationRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const { showErrorToast } = useToast();
 
   const handleSearch = async () => {
@@ -28,20 +33,28 @@ const LocationSearch = ({
     setIsLoading(true);
     setHasSearched(true);
     try {
-      let apiUrl = `/api/search?query=${location}`;
+      const params = new URLSearchParams({ query: location });
       if (currentLocation) {
-        apiUrl += `&x=${currentLocation.lng}&y=${currentLocation.lat}`;
+        params.set('x', String(currentLocation.lng));
+        params.set('y', String(currentLocation.lat));
       }
 
-      const response = await fetch(apiUrl);
+      const response = await fetch(`/api/search?${params.toString()}`);
+      if (response.status === 429) throw new SearchRateLimitError();
+      if (!response.ok) throw new Error('search_failed');
       const data: PlaceSearchResponse = await response.json();
       setSearchResults(data.documents || []);
     } catch (error) {
       console.error('Search failed:', error);
-      showErrorToast({
-        title: '검색 중 오류가 발생했어요',
-        description: '잠시 후 다시 검색해 주세요.',
-      });
+      setSearchResults([]);
+      showErrorToast(
+        error instanceof SearchRateLimitError
+          ? SEARCH_RATE_LIMIT_MESSAGE
+          : {
+              title: '검색 중 오류가 발생했어요',
+              description: '잠시 후 다시 검색해 주세요.',
+            },
+      );
     } finally {
       setIsLoading(false);
     }
@@ -52,6 +65,13 @@ const LocationSearch = ({
       handleSearch();
     }
   };
+
+  // 결과가 모달 아래쪽에 가려지지 않도록 보이는 곳까지 스크롤한다.
+  useEffect(() => {
+    if (hasSearched && !isLoading) {
+      resultsRef.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [hasSearched, isLoading, searchResults]);
 
   return (
     <div className={styles.container}>
@@ -75,7 +95,7 @@ const LocationSearch = ({
       </div>
 
       {hasSearched && (
-        <div className={styles.resultsContainer}>
+        <div ref={resultsRef} className={styles.resultsContainer}>
           {isLoading ? (
             <div className={styles.emptyState}>
               <Spinner size={36} />

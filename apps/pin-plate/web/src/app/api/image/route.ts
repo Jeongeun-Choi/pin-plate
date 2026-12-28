@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { S3Client } from '@aws-sdk/client-s3';
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
-import { getAuthenticatedUser } from '@/app/api/_utils/auth';
+import { requireUser } from '@/app/api/_utils/auth';
 import { buildPublicImageUrl } from '@/features/image/utils/imageReference';
 
 const client = new S3Client({
@@ -54,10 +54,6 @@ const checkRateLimit = (ip: string): boolean => {
   return true;
 };
 
-const resolveUploadActor = async (
-  request: NextRequest,
-): Promise<UploadActor | null> => getAuthenticatedUser(request);
-
 const isUploadFile = (file: unknown): file is UploadFile => {
   if (!file || typeof file !== 'object') return false;
 
@@ -96,11 +92,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const actor = await resolveUploadActor(request);
+  const { user: actor, response } = await requireUser(request);
 
-  if (!actor) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  if (response) return response;
 
   if (!checkRateLimit(`user:${actor.id}`)) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });

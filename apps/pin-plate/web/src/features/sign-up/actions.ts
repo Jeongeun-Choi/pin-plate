@@ -22,6 +22,12 @@ interface SignupFieldErrors {
 const PASSWORD_ERROR =
   '비밀번호는 8자 이상이며 영문과 숫자를 모두 포함해야 합니다.';
 
+const DUPLICATE_EMAIL_ERROR = '이미 가입된 이메일입니다.';
+const GOOGLE_EMAIL_ERROR =
+  '이미 가입된 이메일이에요. Google로 로그인해 주세요.';
+const EMAIL_LOOKUP_ERROR =
+  '가입 정보를 확인하지 못했어요. 잠시 후 다시 시도해주세요.';
+
 const SIGNUP_FIELD_NAMES = [
   'name',
   'email',
@@ -68,14 +74,46 @@ const translateSignupError = (message: string): string => {
   return '회원가입에 실패했습니다.';
 };
 
+const getEmailErrorState = (message: string): SignupState => ({
+  error: '',
+  fieldErrors: {
+    email: message,
+  },
+});
+
+// 인증을 마친 이메일 가입자도 public."user"에 복제되므로,
+// Google 안내는 연결된 Google 계정이 있을 때만 보여준다.
+const findExistingAccountState = async (
+  admin: ReturnType<typeof createAdminClient>,
+  email: string,
+): Promise<SignupState | null> => {
+  const { data: existingUser, error: userError } = await admin
+    .from('user')
+    .select('id')
+    .eq('email', email)
+    .maybeSingle();
+
+  if (userError) return { error: EMAIL_LOOKUP_ERROR };
+  if (!existingUser) return null;
+
+  const { data: googleAccount, error: accountError } = await admin
+    .from('account')
+    .select('id')
+    .eq('userId', existingUser.id)
+    .eq('providerId', 'google')
+    .limit(1)
+    .maybeSingle();
+
+  if (accountError) return { error: EMAIL_LOOKUP_ERROR };
+
+  return getEmailErrorState(
+    googleAccount ? GOOGLE_EMAIL_ERROR : DUPLICATE_EMAIL_ERROR,
+  );
+};
+
 const getSignupErrorState = (message: string): SignupState => {
   if (message.includes('User already registered')) {
-    return {
-      error: '',
-      fieldErrors: {
-        email: '이미 가입된 이메일입니다.',
-      },
-    };
+    return getEmailErrorState(DUPLICATE_EMAIL_ERROR);
   }
 
   if (message.includes('Password should be at least')) {
@@ -143,6 +181,14 @@ export async function signup(
     };
   }
 
+  const admin = createAdminClient();
+  const existingAccountState = await findExistingAccountState(
+    admin,
+    fields.email,
+  );
+
+  if (existingAccountState) return existingAccountState;
+
   const { data, error } = await supabase.auth.signUp({
     email: fields.email,
     password: fields.password,
@@ -156,8 +202,12 @@ export async function signup(
     return getSignupErrorState(error.message);
   }
 
+  // Supabase는 이미 있는 이메일을 숨기려고 identities가 빈 가짜 사용자를 돌려준다.
+  if (data.user?.identities?.length === 0) {
+    return getEmailErrorState(DUPLICATE_EMAIL_ERROR);
+  }
+
   if (data.user) {
-    const admin = createAdminClient();
     const { error: profileError } = await admin
       .from('profiles')
       .upsert({ id: data.user.id, nickname: fields.name });

@@ -4,13 +4,12 @@ import type { ShareMapDialogState } from './useShareMapDialogState';
 
 interface Props {
   dialogState: ShareMapDialogState;
-  ownerId: string;
 }
 
 const isAbortError = (error: unknown) =>
   error instanceof DOMException && error.name === 'AbortError';
 
-export const useShareMapShareActions = ({ dialogState, ownerId }: Props) => {
+export const useShareMapShareActions = ({ dialogState }: Props) => {
   const { mutateAsync: createSharedMap, isPending: isCreatingSharedMap } =
     useCreateSharedMap();
   const {
@@ -39,7 +38,6 @@ export const useShareMapShareActions = ({ dialogState, ownerId }: Props) => {
       handleErrorMessageChange('');
       handleShareFeedbackMessageChange('');
       const sharedMap = await createSharedMap({
-        ownerId,
         payload: {
           title: shareMapTitle,
           description,
@@ -67,7 +65,6 @@ export const useShareMapShareActions = ({ dialogState, ownerId }: Props) => {
     handleShareFeedbackMessageChange,
     handleShareUrlCreated,
     limitedPlaces,
-    ownerId,
     shareMapTitle,
   ]);
 

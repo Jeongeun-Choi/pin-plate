@@ -1,87 +1,73 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import {
+  resolveBetterAuthSession,
+  type AuthenticatedUser,
+  type SessionResult,
+} from '@/utils/auth/betterAuthSession';
+import { isSupabaseAuthOutage } from '@/utils/auth/isSupabaseAuthOutage';
 import { createClient } from '@/utils/supabase/server';
 
-export interface AuthenticatedUser {
-  id: string;
-  email?: string;
-}
+export type { AuthenticatedUser, SessionResult };
 
-const getAuthApiBaseUrl = (request: NextRequest): string => {
-  const configuredAuthApiUrl = process.env.NEXT_PUBLIC_AUTH_API_URL?.replace(
-    /\/+$/g,
-    '',
-  );
+const resolveSupabaseSession = async (): Promise<SessionResult> => {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
 
-  if (configuredAuthApiUrl) return configuredAuthApiUrl;
+    if (user) {
+      return {
+        status: 'authenticated',
+        user: { id: user.id, email: user.email },
+      };
+    }
 
-  const requestUrl = new URL(request.url);
-  const localHostnames = new Set(['localhost', '127.0.0.1', '0.0.0.0']);
-
-  if (localHostnames.has(requestUrl.hostname)) {
-    return `http://${requestUrl.hostname}:8787`;
+    return {
+      status: isSupabaseAuthOutage(error) ? 'unavailable' : 'unauthenticated',
+    };
+  } catch {
+    return { status: 'unavailable' };
   }
-
-  return 'https://api.pinonplate.com';
 };
 
-const parseBetterAuthUser = (value: unknown): AuthenticatedUser | null => {
-  if (typeof value !== 'object' || value === null) return null;
+export const resolveSession = async (
+  request: NextRequest,
+): Promise<SessionResult> => {
+  const betterAuthSession = await resolveBetterAuthSession(request);
 
-  const response = value as { user?: unknown };
+  if (betterAuthSession.status === 'authenticated') return betterAuthSession;
 
-  if (typeof response.user !== 'object' || response.user === null) return null;
+  const supabaseSession = await resolveSupabaseSession();
 
-  const user = response.user as { email?: unknown; id?: unknown };
+  if (supabaseSession.status === 'authenticated') return supabaseSession;
 
-  if (typeof user.id !== 'string') return null;
+  return betterAuthSession.status === 'unavailable'
+    ? betterAuthSession
+    : supabaseSession;
+};
+
+export const requireUser = async (
+  request: NextRequest,
+): Promise<
+  | { user: AuthenticatedUser; response: null }
+  | { user: null; response: NextResponse }
+> => {
+  const session = await resolveSession(request);
+
+  if (session.status === 'authenticated') {
+    return { user: session.user, response: null };
+  }
 
   return {
-    id: user.id,
-    email: typeof user.email === 'string' ? user.email : undefined,
+    user: null,
+    response:
+      session.status === 'unavailable'
+        ? NextResponse.json(
+            { error: 'Authentication unavailable' },
+            { status: 503 },
+          )
+        : NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
   };
-};
-
-const getBetterAuthUser = async (
-  request: NextRequest,
-): Promise<AuthenticatedUser | null> => {
-  const cookieHeader = request.headers.get('cookie');
-
-  if (!cookieHeader) return null;
-
-  try {
-    const response = await fetch(
-      `${getAuthApiBaseUrl(request)}/auth/get-session`,
-      {
-        headers: {
-          Accept: 'application/json',
-          Cookie: cookieHeader,
-        },
-      },
-    );
-
-    if (!response.ok) return null;
-
-    return parseBetterAuthUser(await response.json());
-  } catch {
-    return null;
-  }
-};
-
-const getSupabaseAuthUser = async (): Promise<AuthenticatedUser | null> => {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  return user ? { id: user.id, email: user.email } : null;
-};
-
-export const getAuthenticatedUser = async (
-  request: NextRequest,
-): Promise<AuthenticatedUser | null> => {
-  const betterAuthUser = await getBetterAuthUser(request);
-
-  if (betterAuthUser) return betterAuthUser;
-
-  return getSupabaseAuthUser();
 };

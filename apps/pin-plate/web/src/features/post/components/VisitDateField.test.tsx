@@ -9,12 +9,12 @@ describe('VisitDateField', () => {
       <VisitDateField
         id="visited-on"
         value="9999-12-31"
-        error="방문일은 오늘 이후일 수 없어요."
+        error="먹은 날은 오늘 이후일 수 없어요."
         onChange={vi.fn()}
       />,
     );
 
-    const dateInput = screen.getByLabelText('방문일');
+    const dateInput = screen.getByLabelText('먹은 날');
     const errorMessage = screen.getByRole('alert');
 
     expect(dateInput).toHaveAttribute('type', 'date');
