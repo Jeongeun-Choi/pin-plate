@@ -70,6 +70,12 @@ export const logoContainer = style({
   alignItems: 'center',
   flexShrink: 0,
   gap: 8,
+  // 로고 글자가 숨는 너비에서는 빈 칸도 차지하지 않게 한다.
+  '@media': {
+    '(max-width: 639px)': {
+      display: 'none',
+    },
+  },
 });
 
 export const logoText = style({
@@ -93,20 +99,17 @@ export const searchContainer = style({
 });
 
 export const searchInput = style({
-  width: '100%',
-  backgroundColor: vars.colors.common.white,
-  borderRadius: 9999,
-  padding: '10px 40px 10px 44px',
-  fontSize: 14,
-  border: 'none',
-  outline: 'none',
   boxShadow: 'inset 0 2px 4px 0 rgba(0, 0, 0, 0.06)',
-  color: vars.colors.text.primary,
   WebkitAppearance: 'none',
-  '::placeholder': {
-    color: '#9CA3AF',
-  },
   selectors: {
+    // 공용 Input 스타일이 나중에 로드되어도 아이콘 자리를 지키도록 우선순위를 높인다.
+    '&&': {
+      backgroundColor: vars.colors.common.white,
+      borderRadius: vars.borderRadius.full,
+      padding: '10px 40px 10px 44px',
+      fontSize: vars.fontSize.base,
+      border: 'none',
+    },
     '&::-webkit-search-cancel-button': {
       WebkitAppearance: 'none',
       display: 'none',

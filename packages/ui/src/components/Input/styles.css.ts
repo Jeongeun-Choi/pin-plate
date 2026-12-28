@@ -13,6 +13,13 @@ export const inputRecipe = style({
   transition: 'all 0.2s ease',
   height: 40,
 
+  // iOS는 글자가 16px보다 작은 입력창에 포커스하면 화면을 확대한다.
+  '@media': {
+    'screen and (max-width: 767px)': {
+      fontSize: vars.fontSize.base,
+    },
+  },
+
   '::placeholder': {
     color: vars.colors.text.sub,
     fontSize: vars.fontSize.sm,

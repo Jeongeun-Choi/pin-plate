@@ -53,7 +53,7 @@ export const container = style({
   '@media': {
     'screen and (min-width: 768px)': {
       // Desktop: Centered Modal styles
-      maxWidth: '900px',
+      maxWidth: `min(900px, calc(100vw - ${vars.spacing[10]}))`,
       maxHeight: '90vh',
       height: '600px',
       borderRadius: '32px',
@@ -81,7 +81,7 @@ export const fullScreenContainer = style({
   '@media': {
     'screen and (min-width: 768px)': {
       // Desktop: Falls back to Centered Modal styles
-      maxWidth: '900px',
+      maxWidth: `min(900px, calc(100vw - ${vars.spacing[10]}))`,
       maxHeight: '90vh',
       height: '600px',
       borderRadius: '32px',
@@ -103,6 +103,8 @@ export const header = style({
 
 export const title = style({
   margin: 0,
+  minWidth: 0,
+  overflowWrap: 'anywhere',
   fontSize: vars.fontSize['2xl'],
   fontWeight: vars.fontWeight.bold,
   color: vars.colors.text.primary,
@@ -113,6 +115,7 @@ export const closeButton = style({
   border: 'none',
   cursor: 'pointer',
   padding: vars.spacing[1], // 4px
+  flexShrink: 0,
   color: vars.colors.text.sub,
   display: 'flex',
   alignItems: 'center',

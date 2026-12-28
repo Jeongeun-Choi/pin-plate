@@ -302,33 +302,41 @@ export const tagOptionList = style({
 });
 
 export const tagOptionRow = style({
-  width: '100%',
   minHeight: 48,
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) auto auto',
-  alignItems: 'center',
-  gap: vars.spacing[2],
-  padding: `${vars.spacing[3]} ${vars.spacing[4]}`,
-  border: `1px solid ${vars.colors.background.border}`,
-  borderRadius: vars.borderRadius.xl,
-  backgroundColor: vars.colors.common.white,
-  color: vars.colors.text.body,
-  fontSize: vars.fontSize.sm,
-  textAlign: 'left',
-  cursor: 'pointer',
-  ':hover': {
-    backgroundColor: vars.colors.primary.light,
-  },
-  ':focus-visible': {
-    outline: `2px solid ${vars.colors.primary.default}`,
-    outlineOffset: 2,
+  selectors: {
+    // 공용 Button 스타일이 나중에 로드되어도 목록 줄 모양을 지키도록 우선순위를 높인다.
+    '&&': {
+      width: '100%',
+      display: 'grid',
+      gridTemplateColumns: 'minmax(0, 1fr) auto auto',
+      alignItems: 'center',
+      gap: vars.spacing[2],
+      padding: `${vars.spacing[3]} ${vars.spacing[4]}`,
+      border: `1px solid ${vars.colors.background.border}`,
+      borderRadius: vars.borderRadius.xl,
+      backgroundColor: vars.colors.common.white,
+      color: vars.colors.text.body,
+      fontSize: vars.fontSize.sm,
+      textAlign: 'left',
+    },
+    '&&:hover': {
+      backgroundColor: vars.colors.primary.light,
+    },
+    '&:focus-visible': {
+      outline: `2px solid ${vars.colors.primary.default}`,
+      outlineOffset: 2,
+    },
   },
 });
 
 export const selectedTagOptionRow = style({
-  borderColor: vars.colors.primary.default,
-  backgroundColor: vars.colors.primary.light,
-  color: vars.colors.text.primary,
+  selectors: {
+    '&&': {
+      borderColor: vars.colors.primary.default,
+      backgroundColor: vars.colors.primary.light,
+      color: vars.colors.text.primary,
+    },
+  },
 });
 
 export const tagOptionName = style({

@@ -39,6 +39,8 @@ export const userInfo = style({
   display: 'flex',
   flexDirection: 'column',
   gap: 4,
+  minWidth: 0,
+  overflowWrap: 'anywhere',
 });
 
 export const userName = style({

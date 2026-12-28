@@ -11,7 +11,7 @@ export const container = style({
   boxShadow:
     '0px 10px 15px 0px rgba(0,0,0,0.1), 0px 4px 6px 0px rgba(0,0,0,0.1)',
   width: '100%',
-  height: 140,
+  minHeight: 140,
   gap: 16,
 });
 
@@ -20,6 +20,8 @@ export const infoContainer = style({
   flexDirection: 'column',
   gap: 8,
   flex: 1,
+  minWidth: 0,
+  overflowWrap: 'anywhere',
 });
 
 export const nickname = style({

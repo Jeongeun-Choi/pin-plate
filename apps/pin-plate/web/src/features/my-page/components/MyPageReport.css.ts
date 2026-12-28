@@ -154,7 +154,7 @@ export const restaurantRankFrame = style({
   minHeight: 220,
   minWidth: 0,
   display: 'flex',
-  alignItems: 'center',
+  alignItems: 'flex-start',
 });
 
 export const previewRestaurantRankFrame = style([
