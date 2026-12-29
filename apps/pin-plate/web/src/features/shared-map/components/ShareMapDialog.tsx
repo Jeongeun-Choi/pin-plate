@@ -9,16 +9,10 @@ import * as s from './ShareMapDialog.css';
 interface Props {
   isOpen: boolean;
   places: PlaceWithStats[];
-  ownerId: string;
   onClose: () => void;
 }
 
-export default function ShareMapDialog({
-  isOpen,
-  places,
-  ownerId,
-  onClose,
-}: Props) {
+export default function ShareMapDialog({ isOpen, places, onClose }: Props) {
   const dialogRef = useRef<HTMLElement>(null);
 
   useDialogFocusTrap({
@@ -41,7 +35,7 @@ export default function ShareMapDialog({
         aria-label="맛집 지도 공유하기"
         tabIndex={-1}
       >
-        <ShareMapWizard places={places} ownerId={ownerId} onClose={onClose} />
+        <ShareMapWizard places={places} onClose={onClose} />
       </section>
     </div>
   );

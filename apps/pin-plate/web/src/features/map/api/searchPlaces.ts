@@ -1,4 +1,5 @@
 import { PlaceSearchResponse } from '@/features/post/types/search';
+import { SearchRateLimitError } from './searchRateLimit';
 
 export const searchPlaces = async (
   keyword: string,
@@ -11,6 +12,7 @@ export const searchPlaces = async (
   }
 
   const response = await fetch(`/api/search?${params.toString()}`);
+  if (response.status === 429) throw new SearchRateLimitError();
   if (!response.ok) throw new Error('Place search failed');
   return response.json();
 };

@@ -17,6 +17,8 @@ const post: Post = {
   kakao_place_id: 'place-1',
   user_id: 'user-1',
   tags: [],
+  visibility: 'private',
+  is_place_public: false,
   created_at: '2026-09-14T12:00:00.000Z',
 };
 

@@ -279,7 +279,7 @@ const main = async () => {
   }
 
   if (options.shouldSkipSignUp) {
-    console.log('Sign-up smoke skipped.');
+    console.log('Sign-up check skipped.');
     console.log('Auth smoke test passed.');
     return;
   }
@@ -300,14 +300,20 @@ const main = async () => {
   assertStatus({
     label: 'POST /auth/sign-up/email',
     result: signUpResult,
-    expectedStatuses: [200],
+    expectedStatuses: [400],
   });
+
+  if (signUpResult.body?.code !== 'EMAIL_PASSWORD_SIGN_UP_DISABLED') {
+    throw new Error(
+      `Expected email sign-up to be disabled: ${JSON.stringify(signUpResult.body)}`,
+    );
+  }
 
   if (!options.shouldSignIn) {
     console.log(
       'Sign-in smoke skipped. Pass --sign-in with a verified account to test sessions.',
     );
-    console.log('Auth smoke test passed through sign-up.');
+    console.log('Auth smoke test passed: email sign-up is disabled.');
     return;
   }
 
@@ -328,7 +334,7 @@ const main = async () => {
     console.log(
       'POST /auth/sign-in/email: 403 (expected when email verification is required)',
     );
-    console.log('Smoke test passed through sign-up and verification gate.');
+    console.log('Smoke test passed through the verification gate.');
     return;
   }
 

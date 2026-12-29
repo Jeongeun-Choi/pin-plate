@@ -19,6 +19,7 @@ interface PostDetailModalProps {
 
 const SavedPostDetailInner = ({ id }: { id: string }) => {
   const {
+    hasPlace,
     placeName,
     visitCount,
     visitComparisonSummary,
@@ -90,9 +91,14 @@ const SavedPostDetailInner = ({ id }: { id: string }) => {
             </div>
           )}
 
-          {!isTimelinePending && !hasNextPage && allReviews.length > 0 && (
-            <div className={styles.reviewCardEmpty}>모든 기록을 불러왔어요</div>
-          )}
+          {hasPlace &&
+            !isTimelinePending &&
+            !hasNextPage &&
+            allReviews.length > 0 && (
+              <div className={styles.reviewCardEmpty}>
+                모든 기록을 불러왔어요
+              </div>
+            )}
         </div>
       </Modal.Body>
     </>

@@ -1,4 +1,6 @@
-import { checkGooglePlacesRateLimit } from '@/app/api/_utils/rateLimit';
+import type { NextRequest } from 'next/server';
+import type { SessionResult } from '@/app/api/_utils/auth';
+import { consumePlaceSearchLimit } from '@/app/api/_utils/rateLimit';
 import { calcDistanceMeters } from '@/utils/distance';
 
 const FIELD_MASK = [
@@ -61,7 +63,7 @@ const normalizePlace = (
 });
 
 export const searchNearby = async (
-  request: Request,
+  request: NextRequest,
   apiKey: string,
   {
     lat,
@@ -71,10 +73,10 @@ export const searchNearby = async (
     maxResultCount,
     shouldIncludeDistance,
   }: NearbySearchOptions,
+  session?: SessionResult,
 ) => {
-  if (!checkGooglePlacesRateLimit(request)) {
-    return Response.json({ error: 'too_many_requests' }, { status: 429 });
-  }
+  const limitedResponse = await consumePlaceSearchLimit(request, session);
+  if (limitedResponse) return limitedResponse;
 
   try {
     const result = await fetch(

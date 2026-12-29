@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { vars } from '@pin-plate/ui';
 
 export const container = style({
   display: 'flex',
@@ -45,6 +46,7 @@ export const readOnlyField = style({
   border: '2px solid #ffe4d6',
   borderRadius: 16,
   padding: '14px 14px',
+  overflowWrap: 'anywhere',
   fontSize: 16,
   fontWeight: 700,
   color: '#1a1a1a',
@@ -93,4 +95,10 @@ export const saveButton = style({
     backgroundColor: '#ffd0b0',
     cursor: 'not-allowed',
   },
+});
+
+export const fieldError = style({
+  margin: 0,
+  fontSize: vars.fontSize.sm,
+  color: vars.colors.btn.danger.bg,
 });

@@ -17,7 +17,7 @@ export const SelectedPlace = memo(({ place, onReset }: SelectedPlaceProps) => {
       <div className={styles.header}>
         <h3 className={styles.headerTitle}>선택된 장소</h3>
         <button type="button" onClick={onReset} className={styles.retestButton}>
-          다시 검색
+          장소 지우기
         </button>
       </div>
 

@@ -11,6 +11,8 @@ import { getTagLabel } from '../constants/tags';
 import VisitDateField from './VisitDateField';
 import PhotoPlaceSuggestions from './PhotoPlaceSuggestions';
 import PostPhotoField from './PostPhotoField';
+import VisibilityField from './VisibilityField';
+import type { PostVisibility } from '../types/post';
 
 interface Props {
   formState: {
@@ -25,6 +27,9 @@ interface Props {
     isFindingPhotoPlaces: boolean;
     isUploadingPhotos: boolean;
     currentLocation?: { lat: number; lng: number } | null;
+    visibility: PostVisibility | null;
+    isPlacePublic: boolean;
+    visibilityError: string | null;
   };
   handlers: {
     setContent: (content: string) => void;
@@ -35,6 +40,8 @@ interface Props {
     handleRemovePhoto: (index: number) => void;
     fetchCurrentLocation: () => void;
     handlePlaceSelect: (place: Place | null) => void;
+    setVisibility: (visibility: PostVisibility) => void;
+    setIsPlacePublic: (isPlacePublic: boolean) => void;
   };
 }
 
@@ -44,6 +51,7 @@ export default function PostForm({ formState, handlers }: Props) {
   const [tagPickerOpenKey, setTagPickerOpenKey] = useState(0);
 
   const locationInputId = useId();
+  const contentId = useId();
   const { content, rating, tags, selectedPlace, currentLocation } = formState;
   const {
     setContent,
@@ -84,6 +92,18 @@ export default function PostForm({ formState, handlers }: Props) {
           onRemove={handlers.handleRemovePhoto}
         />
         <div className={styles.fieldWrapper}>
+          <label htmlFor={contentId} className={styles.label}>
+            한 줄 기록
+          </label>
+          <Textarea
+            id={contentId}
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder="오늘 뭐 먹었어요? 맛은 어땠나요?"
+          />
+        </div>
+
+        <div className={styles.fieldWrapper}>
           {selectedPlace ? (
             <SelectedPlace
               place={selectedPlace}
@@ -98,8 +118,8 @@ export default function PostForm({ formState, handlers }: Props) {
               />
               <label htmlFor={locationInputId} className={styles.label}>
                 {formState.photoPlaceSuggestions.length
-                  ? '다른 장소 검색'
-                  : '장소 검색'}
+                  ? '다른 장소 검색 (선택)'
+                  : '장소 검색 (선택)'}
               </label>
 
               <button
@@ -135,20 +155,22 @@ export default function PostForm({ formState, handlers }: Props) {
         />
 
         <div className={styles.fieldWrapper}>
-          <label className={styles.label}>평점</label>
+          <span className={styles.label}>평점 (선택)</span>
           <div className={styles.ratingContainer}>
             <Rate value={rating} onChange={setRating} />
-            <RatingBadge score={rating} />
+            {rating > 0 && (
+              <>
+                <RatingBadge score={rating} />
+                <button
+                  type="button"
+                  className={styles.ratingClearButton}
+                  onClick={() => setRating(0)}
+                >
+                  평점 지우기
+                </button>
+              </>
+            )}
           </div>
-        </div>
-
-        <div className={styles.fieldWrapper}>
-          <label className={styles.label}>상세 설명</label>
-          <Textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder="맛, 서비스, 분위기는 어땠나요?"
-          />
         </div>
 
         <div className={styles.fieldWrapper}>
@@ -181,6 +203,16 @@ export default function PostForm({ formState, handlers }: Props) {
             </button>
           )}
         </div>
+
+        <VisibilityField
+          id="post-visibility"
+          visibility={formState.visibility}
+          isPlacePublic={formState.isPlacePublic}
+          hasPlace={Boolean(selectedPlace)}
+          error={formState.visibilityError}
+          onVisibilityChange={handlers.setVisibility}
+          onIsPlacePublicChange={handlers.setIsPlacePublic}
+        />
       </div>
     </>
   );

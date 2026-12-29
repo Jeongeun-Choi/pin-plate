@@ -6,10 +6,10 @@ type CardIndicatorIcon = 'star' | 'bookmark';
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   title: string;
-  rating: string | number;
+  rating?: string | number;
   ratingIcon?: CardIndicatorIcon;
   ratingAriaLabel?: string;
-  location: string;
+  location?: string;
   description: string;
   date: string;
   imageUrl?: string;
@@ -37,6 +37,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
   ) => {
     const IndicatorIcon =
       ratingIcon === 'bookmark' ? IcFilledBookmark : IcFilledstar;
+    const shouldShowRatingBadge = rating !== undefined;
     const shouldShowRatingText = String(rating).trim().length > 0;
 
     return (
@@ -61,21 +62,25 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
         <div className={styles.cardInfo}>
           <div className={styles.cardHeader}>
             <h3 className={styles.cardTitle}>{title}</h3>
-            <div
-              className={`${styles.ratingBadge} ${ratingIcon === 'bookmark' ? styles.bookmarkRatingBadge : ''}`}
-              aria-label={ratingAriaLabel}
-            >
-              <IndicatorIcon width={16} height={16} color="#ffd93d" />
-              {shouldShowRatingText && (
-                <span className={styles.ratingText}>{rating}</span>
-              )}
-            </div>
+            {shouldShowRatingBadge && (
+              <div
+                className={`${styles.ratingBadge} ${ratingIcon === 'bookmark' ? styles.bookmarkRatingBadge : ''}`}
+                aria-label={ratingAriaLabel}
+              >
+                <IndicatorIcon width={16} height={16} color="#ffd93d" />
+                {shouldShowRatingText && (
+                  <span className={styles.ratingText}>{rating}</span>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className={styles.locationRow}>
-            <IcMarker width={16} height={16} color="#9CA3AF" />
-            <span className={styles.locationText}>{location}</span>
-          </div>
+          {location && (
+            <div className={styles.locationRow}>
+              <IcMarker width={16} height={16} color="#9CA3AF" />
+              <span className={styles.locationText}>{location}</span>
+            </div>
+          )}
 
           <p className={styles.cardContent}>{description}</p>
 

@@ -1,3 +1,4 @@
+import { isSupabaseAuthOutage } from '@/utils/auth/isSupabaseAuthOutage';
 import { createClient } from './client';
 
 export interface CurrentUser {
@@ -38,7 +39,10 @@ const getSupabaseCurrentUser = async (): Promise<CurrentUser | null> => {
   const supabase = createClient();
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
+
+  if (isSupabaseAuthOutage(error)) throw new Error('current_user_fetch_failed');
 
   return user ? { id: user.id, email: user.email } : null;
 };

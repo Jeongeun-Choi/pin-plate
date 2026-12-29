@@ -53,6 +53,8 @@ const createServerPost = (overrides: Partial<Post>): Post => ({
   rating: 4.5,
   image_urls: [],
   tags: ['파스타'],
+  visibility: 'private',
+  is_place_public: false,
   user_id: 'user-id',
   ...overrides,
 });
@@ -84,17 +86,25 @@ describe('MyPage', () => {
     );
   });
 
-  it('shows a loading state when there is no profile (unauthenticated)', () => {
+  it.each([
+    ['the profile query failed', undefined],
+    ['there is no profile', null],
+  ])('shows an error with retry when %s', (_case, profile) => {
+    const refetchProfile = vi.fn();
     mockedUseMyProfile.mockReturnValue({
-      data: null,
+      data: profile,
       isLoading: false,
-    } as ReturnType<typeof useMyProfile>);
+      isFetching: false,
+      refetch: refetchProfile,
+    } as unknown as ReturnType<typeof useMyProfile>);
 
     renderMyPage();
 
-    expect(screen.getByRole('status')).toHaveTextContent(
-      '마이페이지를 불러오는 중이에요.',
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '프로필을 불러오지 못했어요.',
     );
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(refetchProfile).toHaveBeenCalled();
   });
 
   it('shows one report chart at a time to signed-in users', async () => {

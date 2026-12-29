@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { updatePost } from '../api/updatePost';
+import { PostUpdateError, updatePost } from '../api/updatePost';
 import { postKeys } from '../postKeys';
 import { placeKeys } from '@/features/place/placeKeys';
 
@@ -16,6 +16,12 @@ export const useUpdatePost = (onSuccess?: () => void) => {
       });
       queryClient.invalidateQueries({ queryKey: placeKeys.all });
       onSuccess?.();
+    },
+    onError: (error) => {
+      if (error instanceof PostUpdateError && error.status === 409) {
+        queryClient.invalidateQueries({ queryKey: postKeys.all });
+        queryClient.invalidateQueries({ queryKey: placeKeys.all });
+      }
     },
   });
 };

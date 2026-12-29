@@ -24,7 +24,7 @@ const VisitDateField = ({ id, value, error, onChange }: Props) => {
   return (
     <div className={styles.fieldWrapper}>
       <label htmlFor={id} className={styles.label}>
-        방문일
+        먹은 날
       </label>
       <input
         ref={inputRef}

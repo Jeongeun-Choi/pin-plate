@@ -1,8 +1,12 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button, Modal } from '@pin-plate/ui';
-import { deleteAccount } from '../actions/deleteAccount';
+import { logout } from '@/features/sign-in/api/auth';
+import { deleteAccount } from '../api/deleteAccount';
+import { clearSessionCache } from '@/utils/auth/clearSessionCache';
 import * as s from './WithdrawalModal.css';
 
 interface Props {
@@ -13,14 +17,23 @@ interface Props {
 export const WithdrawalModal = ({ isOpen, onClose }: Props) => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const router = useRouter();
+  const queryClient = useQueryClient();
 
   const handleConfirm = () => {
     setErrorMessage(null);
     startTransition(async () => {
-      const result = await deleteAccount();
-      if (result?.error) {
-        setErrorMessage(result.error);
+      try {
+        await deleteAccount();
+      } catch {
+        setErrorMessage('탈퇴 처리에 실패했어요. 잠시 후 다시 시도해 주세요.');
+        return;
       }
+
+      // 계정은 이미 삭제됐으므로 세션 정리 실패를 탈퇴 실패로 보여주지 않는다.
+      await logout().catch(() => undefined);
+      await clearSessionCache(queryClient).catch(() => undefined);
+      router.replace('/sign-in');
     });
   };
 
@@ -38,7 +51,11 @@ export const WithdrawalModal = ({ isOpen, onClose }: Props) => {
               <br />
               정말 탈퇴하시겠습니까?
             </p>
-            {errorMessage && <p className={s.errorMessage}>{errorMessage}</p>}
+            {errorMessage && (
+              <p className={s.errorMessage} role="alert">
+                {errorMessage}
+              </p>
+            )}
           </div>
         </Modal.Body>
         <div className={s.footer}>

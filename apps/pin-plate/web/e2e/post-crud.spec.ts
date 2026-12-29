@@ -26,6 +26,8 @@ interface PostFixture {
   kakao_place_id: string;
   user_id: string;
   tags: string[];
+  visibility: 'private' | 'public';
+  is_place_public: boolean;
   created_at: string;
 }
 
@@ -45,11 +47,15 @@ interface PlaceFixture {
     PostFixture,
     'id' | 'rating' | 'image_urls' | 'visited_on' | 'created_at'
   >[];
+  visit_count: number;
+  avg_rating: number | null;
+  last_visited_at: string | null;
+  first_image: string | null;
 }
 
 interface PostPayload {
   content: string;
-  rating: number;
+  rating: number | null;
   visited_on: string;
   image_urls: string[];
   image_keys?: string[];
@@ -60,6 +66,8 @@ interface PostPayload {
   kakao_place_id: string;
   user_id: string;
   tags: string[];
+  visibility: 'private' | 'public';
+  is_place_public: boolean;
 }
 
 interface UpdatePostRequestBody {
@@ -140,6 +148,10 @@ const createPlaceFromPosts = (
         visited_on: post.visited_on,
         created_at: post.created_at,
       })),
+      visit_count: posts.length,
+      avg_rating: latestPost.rating,
+      last_visited_at: latestPost.visited_on,
+      first_image: latestPost.image_urls[0] ?? null,
     },
   ];
 };
@@ -165,73 +177,8 @@ const parseRequestBody = <T>(route: Route): T => {
   return JSON.parse(body) as T;
 };
 
-const getEqFilterNumber = (url: URL, key: string): number | null => {
-  const rawValue = url.searchParams.get(key);
-  if (!rawValue?.startsWith('eq.')) return null;
-
-  const parsedValue = Number(rawValue.slice(3));
-  return Number.isFinite(parsedValue) ? parsedValue : null;
-};
-
-const getEqFilterString = (url: URL, key: string): string | null => {
-  const rawValue = url.searchParams.get(key);
-  if (!rawValue?.startsWith('eq.')) return null;
-
-  return rawValue.slice(3);
-};
-
 const findPost = (state: CrudState, id: number): PostFixture | null =>
   state.posts.find((post) => post.id === id) ?? null;
-
-const mockSupabaseRest = async (page: Page, state: CrudState) => {
-  await page.route(/\/rest\/v1\/(profiles|places|posts)/, async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-
-    if (url.pathname.endsWith('/profiles')) {
-      await respondJson(route, { id: state.userId, nickname: 'CRUD 테스터' });
-      return;
-    }
-
-    if (url.pathname.endsWith('/places')) {
-      await respondJson(route, createPlaceFromPosts(state.posts, state.userId));
-      return;
-    }
-
-    if (url.pathname.endsWith('/posts') && request.method() === 'DELETE') {
-      const postId = getEqFilterNumber(url, 'id');
-      if (postId !== null) {
-        state.deletedPostIds.push(postId);
-        state.posts = state.posts.filter((post) => post.id !== postId);
-      }
-
-      await respondJson(route, []);
-      return;
-    }
-
-    if (url.pathname.endsWith('/posts')) {
-      const postId = getEqFilterNumber(url, 'id');
-      if (postId !== null) {
-        await respondJson(route, findPost(state, postId));
-        return;
-      }
-
-      const placeId = getEqFilterString(url, 'kakao_place_id');
-      if (placeId) {
-        await respondJson(
-          route,
-          state.posts.filter((post) => post.kakao_place_id === placeId),
-        );
-        return;
-      }
-
-      await respondJson(route, state.posts);
-      return;
-    }
-
-    await respondJson(route, []);
-  });
-};
 
 const mockAppApi = async (page: Page, state: CrudState) => {
   await page.route(/\/api\/search\?/, async (route) => {
@@ -246,8 +193,35 @@ const mockAppApi = async (page: Page, state: CrudState) => {
     });
   });
 
-  await page.route('**/api/posts', async (route) => {
+  await page.route('**/api/profile', async (route) => {
+    await respondJson(route, { id: state.userId, nickname: 'CRUD 테스터' });
+  });
+
+  await page.route('**/api/places', async (route) => {
+    await respondJson(route, createPlaceFromPosts(state.posts, state.userId));
+  });
+
+  await page.route(/\/api\/posts(\?|$)/, async (route) => {
     const request = route.request();
+    const postIdParam = new URL(request.url()).searchParams.get('id');
+
+    if (request.method() === 'GET') {
+      await respondJson(
+        route,
+        postIdParam === null
+          ? state.posts
+          : findPost(state, Number(postIdParam)),
+      );
+      return;
+    }
+
+    if (request.method() === 'DELETE') {
+      const deletedPostId = Number(postIdParam);
+      state.deletedPostIds.push(deletedPostId);
+      state.posts = state.posts.filter((post) => post.id !== deletedPostId);
+      await respondJson(route, { success: true });
+      return;
+    }
 
     if (request.method() === 'POST') {
       const payload = parseRequestBody<PostPayload>(route);
@@ -349,9 +323,9 @@ const signIn = async (page: Page) => {
 
 const setRating = async (page: Page, value: number) => {
   const starIndex = Math.max(0, Math.min(4, Math.ceil(value) - 1));
-  const ratingField = page.locator('label').filter({ hasText: '평점' }).first();
+  const ratingField = page.getByText('평점 (선택)', { exact: true });
   await ratingField
-    .locator('..')
+    .locator('xpath=following-sibling::div')
     .locator('span')
     .nth(starIndex * 3)
     .click({
@@ -375,11 +349,10 @@ test.describe('post CRUD', () => {
     await setupCrudMocks(page, state);
 
     await signIn(page);
-    await mockSupabaseRest(page, state);
 
     await page.getByRole('button', { name: '작성하기' }).click();
     await expect(
-      page.getByRole('heading', { name: '맛집 기록' }),
+      page.getByRole('heading', { name: '오늘의 기록' }),
     ).toBeVisible();
 
     await page.getByPlaceholder('장소를 입력하세요').fill(PLACE_NAME);
@@ -391,11 +364,12 @@ test.describe('post CRUD', () => {
     await expect(page.getByText('선택된 장소')).toBeVisible();
 
     await setRating(page, 5);
-    await page.getByLabel('방문일').fill(INITIAL_VISITED_ON);
+    await page.getByLabel('먹은 날').fill(INITIAL_VISITED_ON);
     await page
-      .getByPlaceholder('맛, 서비스, 분위기는 어땠나요?')
+      .getByPlaceholder('오늘 뭐 먹었어요? 맛은 어땠나요?')
       .fill('처음 남긴 CRUD 기록');
-    await page.getByRole('button', { name: '등록하기' }).click();
+    await page.getByRole('radio', { name: '나만 보기' }).check();
+    await page.getByRole('button', { name: '저장하기' }).click();
 
     await expect.poll(() => state.createPayloads.length).toBe(1);
     expect(state.createPayloads[0]).toMatchObject({
@@ -406,9 +380,11 @@ test.describe('post CRUD', () => {
       address: PLACE_ADDRESS,
       kakao_place_id: PLACE_ID,
       user_id: state.userId,
+      visibility: 'private',
+      is_place_public: false,
     });
 
-    await page.getByRole('button', { name: '리스트' }).click();
+    await page.getByRole('button', { name: '목록' }).click();
     await expect(page.getByText('총 1개의 장소')).toBeVisible();
     await Promise.all([
       page.waitForURL(new RegExp(`/post/${CREATED_POST_ID}$`)),
@@ -434,8 +410,8 @@ test.describe('post CRUD', () => {
       page.getByRole('heading', { name: '리뷰 수정' }),
     ).toBeVisible();
 
-    await page.locator('textarea').fill('수정된 CRUD 기록');
-    await page.getByLabel('방문일').fill(UPDATED_VISITED_ON);
+    await page.getByLabel('한 줄 기록').fill('수정된 CRUD 기록');
+    await page.getByLabel('먹은 날').fill(UPDATED_VISITED_ON);
     await page.getByRole('button', { name: '완료' }).click();
 
     await expect.poll(() => state.updateRequests.length).toBe(1);

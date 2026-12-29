@@ -17,6 +17,8 @@ const createPost = (overrides: Partial<Post>): Post => ({
   kakao_place_id: 'kakao-place-id',
   user_id: 'user-id',
   tags: ['파스타'],
+  visibility: 'private',
+  is_place_public: false,
   ...overrides,
 });
 
@@ -127,5 +129,26 @@ describe('buildMyPageReportStats', () => {
 
     expect(stats.weeklyRestaurants).toEqual([]);
     expect(stats.monthlyRestaurants).toEqual([]);
+  });
+
+  it('장소 없는 기록은 음식점과 지역에서 빼고 태그에는 넣는다', () => {
+    const stats = buildMyPageReportStats(
+      [
+        createPost({
+          place_id: null,
+          place_name: null,
+          address: null,
+          lat: null,
+          lng: null,
+          kakao_place_id: null,
+          tags: ['라면'],
+        }),
+      ],
+      new Date('2026-05-13T12:00:00.000Z'),
+    );
+
+    expect(stats.weeklyRestaurants).toEqual([]);
+    expect(stats.monthlyAreas).toEqual([]);
+    expect(stats.topTags).toEqual([{ name: '라면', count: 1 }]);
   });
 });

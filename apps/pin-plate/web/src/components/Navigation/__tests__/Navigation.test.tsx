@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { viewModeAtom, type ViewMode } from '@/app/atoms';
 import { Navigation } from '../index';
 
@@ -28,6 +28,9 @@ const renderNavigation = (initialViewMode: ViewMode = 'map') => {
 };
 
 describe('Navigation', () => {
+  // Loading the lazy chunk can outlast findByRole's timeout on a busy machine.
+  beforeAll(() => import('../MobileNavigation'));
+
   beforeEach(() => {
     currentPathname = '/';
     pushMock.mockClear();

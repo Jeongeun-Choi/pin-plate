@@ -1,20 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthenticatedUser } from '@/app/api/_utils/auth';
+import { requireUser } from '@/app/api/_utils/auth';
 import { createAdminClient } from '@/utils/supabase/admin';
 import {
   buildSanitizedPostPayload,
   parsePostPayload,
   parseUpdatePostPayload,
+  PostRuleError,
+  type ExistingPost,
 } from './postRequest';
-import { PostPlaceResolutionError } from './postPlace';
+import { deletePlaceWithoutPosts, PostPlaceResolutionError } from './postPlace';
 
-const getAuthenticatedUserId = async (request: NextRequest) => {
-  const requestUser = await getAuthenticatedUser(request);
+const UNIQUE_VIOLATION = '23505';
 
-  return requestUser?.id ?? null;
-};
-
-const getPostPlaceErrorResponse = (error: unknown) => {
+const getPostPayloadErrorResponse = (error: unknown) => {
+  if (error instanceof PostRuleError) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
   if (!(error instanceof PostPlaceResolutionError)) return null;
 
   if (error.reason === 'not_found') {
@@ -32,11 +33,9 @@ type SanitizedPostPayload = Awaited<
 >;
 
 export async function GET(request: NextRequest) {
-  const user = await getAuthenticatedUser(request);
+  const { user, response } = await requireUser(request);
 
-  if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  if (response) return response;
 
   const requestUrl = new URL(request.url);
   const id = requestUrl.searchParams.get('id');
@@ -94,10 +93,10 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const userId = await getAuthenticatedUserId(request);
-  if (!userId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const { user, response } = await requireUser(request);
+  if (response) return response;
+
+  const userId = user.id;
 
   const payload = await parsePostPayload(request);
   if (!payload) {
@@ -114,15 +113,10 @@ export async function POST(request: NextRequest) {
   const supabase = createAdminClient();
   let postPayload: SanitizedPostPayload;
   try {
-    postPayload = await buildSanitizedPostPayload(
-      supabase,
-      payload,
-      userId,
-      'create',
-    );
+    postPayload = await buildSanitizedPostPayload(supabase, payload, userId);
   } catch (error: unknown) {
-    const placeErrorResponse = getPostPlaceErrorResponse(error);
-    if (placeErrorResponse) return placeErrorResponse;
+    const payloadErrorResponse = getPostPayloadErrorResponse(error);
+    if (payloadErrorResponse) return payloadErrorResponse;
     return NextResponse.json(
       { error: 'Post creation failed' },
       { status: 500 },
@@ -134,8 +128,20 @@ export async function POST(request: NextRequest) {
 
   const { data, error } = await supabase
     .from('posts')
-    .insert(postPayload)
+    .insert({ ...postPayload, client_id: payload.client_id })
     .select();
+
+  if (error?.code === UNIQUE_VIOLATION && payload.client_id) {
+    const { data: savedPosts, error: savedPostError } = await supabase
+      .from('posts')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('client_id', payload.client_id);
+
+    if (!savedPostError && savedPosts.length > 0) {
+      return NextResponse.json(savedPosts);
+    }
+  }
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -145,10 +151,10 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const userId = await getAuthenticatedUserId(request);
-  if (!userId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const { user, response } = await requireUser(request);
+  if (response) return response;
+
+  const userId = user.id;
 
   const updatePostRequestBody = await parseUpdatePostPayload(request);
   if (!updatePostRequestBody) {
@@ -163,17 +169,32 @@ export async function PATCH(request: NextRequest) {
   }
 
   const supabase = createAdminClient();
+  const { data: existingPost, error: existingPostError } = await supabase
+    .from('posts')
+    .select('visibility, visited_on, is_place_public, place_id')
+    .eq('id', updatePostRequestBody.id)
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (existingPostError) {
+    return NextResponse.json({ error: 'Post update failed' }, { status: 500 });
+  }
+
+  if (!existingPost) {
+    return NextResponse.json({ error: 'Post not found' }, { status: 404 });
+  }
+
   let postPayload: SanitizedPostPayload;
   try {
     postPayload = await buildSanitizedPostPayload(
       supabase,
       updatePostRequestBody.payload,
       userId,
-      'update',
+      existingPost as ExistingPost,
     );
   } catch (error: unknown) {
-    const placeErrorResponse = getPostPlaceErrorResponse(error);
-    if (placeErrorResponse) return placeErrorResponse;
+    const payloadErrorResponse = getPostPayloadErrorResponse(error);
+    if (payloadErrorResponse) return payloadErrorResponse;
     return NextResponse.json({ error: 'Post update failed' }, { status: 500 });
   }
   if (!postPayload) {
@@ -185,22 +206,32 @@ export async function PATCH(request: NextRequest) {
     .update(postPayload)
     .eq('id', updatePostRequestBody.id)
     .eq('user_id', userId)
+    .eq('visibility', existingPost.visibility)
     .select()
-    .single();
+    .maybeSingle();
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  if (!data) {
+    return NextResponse.json({ error: 'Post was changed' }, { status: 409 });
+  }
+
+  if (existingPost.place_id && existingPost.place_id !== data.place_id) {
+    // The post is already saved, so a leftover empty place must not fail the request.
+    await deletePlaceWithoutPosts(supabase, existingPost.place_id, userId);
   }
 
   return NextResponse.json(data);
 }
 
 export async function DELETE(request: NextRequest) {
-  const userId = await getAuthenticatedUserId(request);
+  const { user, response } = await requireUser(request);
 
-  if (!userId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  if (response) return response;
+
+  const userId = user.id;
 
   const postId = Number.parseInt(
     new URL(request.url).searchParams.get('id') ?? '',
@@ -240,30 +271,14 @@ export async function DELETE(request: NextRequest) {
     typeof postToDelete?.place_id === 'string' ? postToDelete.place_id : null;
 
   if (placeId) {
-    const { count, error: countError } = await supabase
-      .from('posts')
-      .select('id', { count: 'exact', head: true })
-      .eq('place_id', placeId)
-      .eq('user_id', userId);
+    const placeDeleteError = await deletePlaceWithoutPosts(
+      supabase,
+      placeId,
+      userId,
+    );
 
-    if (countError) {
-      return NextResponse.json({ error: countError.message }, { status: 500 });
-    }
-
-    if (count === 0) {
-      const { error: placeDeleteError } = await supabase
-        .from('places')
-        .delete()
-        .eq('id', placeId)
-        .eq('user_id', userId)
-        .neq('status', 'wish');
-
-      if (placeDeleteError) {
-        return NextResponse.json(
-          { error: placeDeleteError.message },
-          { status: 500 },
-        );
-      }
+    if (placeDeleteError) {
+      return NextResponse.json({ error: placeDeleteError }, { status: 500 });
     }
   }
 

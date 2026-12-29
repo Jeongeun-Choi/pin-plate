@@ -83,7 +83,6 @@ describe('ShareMapDialog', () => {
       <ShareMapDialog
         isOpen={true}
         places={[createPlace('1', '성수 카페', ['cafe'])]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -108,7 +107,6 @@ describe('ShareMapDialog', () => {
           createPlace('1', '작업 카페', ['work']),
           createPlace('2', '카페 투어', ['cafe']),
         ]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -143,7 +141,6 @@ describe('ShareMapDialog', () => {
           createPlace('8', '아늑한 식당', ['cozy']),
           createPlace('9', '뷰 좋은 식당', ['view']),
         ]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -192,7 +189,6 @@ describe('ShareMapDialog', () => {
           createPlace('9', '아늑한 식당', ['cozy']),
           createPlace('10', '뷰 좋은 식당', ['view']),
         ]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -235,7 +231,6 @@ describe('ShareMapDialog', () => {
             'want_to_revisit',
           ),
         ]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -264,7 +259,6 @@ describe('ShareMapDialog', () => {
       <ShareMapDialog
         isOpen={true}
         places={[createPlace('1', '성수 카페', ['work'])]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -290,7 +284,6 @@ describe('ShareMapDialog', () => {
           createPlace('2', '연남 식당', ['date'], '서울 마포구 연남동'),
           createPlace('3', '서울숲 카페', ['cafe'], '서울 성동구 서울숲'),
         ]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -338,7 +331,6 @@ describe('ShareMapDialog', () => {
           createPlace('16', '장소 16', [], '서울 영등포구 문래동'),
           createPlace('17', '장소 17', [], '경기 성남시 분당구 정자동'),
         ]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -385,7 +377,6 @@ describe('ShareMapDialog', () => {
       <ShareMapDialog
         isOpen={true}
         places={[createPlace('1', '성수 카페', [])]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -413,7 +404,6 @@ describe('ShareMapDialog', () => {
       <ShareMapDialog
         isOpen={true}
         places={[createPlace('1', '성수 카페', ['work'])]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -438,7 +428,6 @@ describe('ShareMapDialog', () => {
       <ShareMapDialog
         isOpen={true}
         places={[createPlace('1', '성수 카페', [])]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -461,7 +450,6 @@ describe('ShareMapDialog', () => {
       <ShareMapDialog
         isOpen={true}
         places={[createPlace('1', '성수 카페', ['cafe'])]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -487,7 +475,6 @@ describe('ShareMapDialog', () => {
       <ShareMapDialog
         isOpen={true}
         places={[createPlace('1', '성수 카페', ['cafe'])]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -513,7 +500,6 @@ describe('ShareMapDialog', () => {
       <ShareMapDialog
         isOpen={true}
         places={[createPlace('1', '성수 카페', ['cafe'])]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -543,7 +529,6 @@ describe('ShareMapDialog', () => {
           createPlace('2', '혼밥 밥집', ['solo']),
           createPlace('3', '데이트 식당', ['date']),
         ]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -605,7 +590,6 @@ describe('ShareMapDialog', () => {
           createPlace('2', '두 번째 장소', ['solo']),
           createPlace('3', '세 번째 장소', ['solo']),
         ]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -631,7 +615,6 @@ describe('ShareMapDialog', () => {
       <ShareMapDialog
         isOpen={true}
         places={[createPlace('1', '성수 카페', ['cafe'])]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -666,7 +649,6 @@ describe('ShareMapDialog', () => {
       <ShareMapDialog
         isOpen={true}
         places={[createPlace('1', '성수 카페', ['cafe'])]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -692,7 +674,6 @@ describe('ShareMapDialog', () => {
       <ShareMapDialog
         isOpen={true}
         places={[createPlace('1', '성수 카페', ['cafe'])]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -719,7 +700,6 @@ describe('ShareMapDialog', () => {
           createPlace('1', '성수 카페', ['cafe']),
           createPlace('2', '성수 밥집', ['meal']),
         ]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );
@@ -753,7 +733,6 @@ describe('ShareMapDialog', () => {
       <ShareMapDialog
         isOpen={true}
         places={[createPlace('1', '성수 카페', ['cafe'])]}
-        ownerId="user-1"
         onClose={vi.fn()}
       />,
     );

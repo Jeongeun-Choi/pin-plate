@@ -37,6 +37,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@eslint/eslintrc": "^3.3.3",
     "@pin-plate/eslint-config": "workspace:*",
     "@pin-plate/prettier-config": "workspace:*",

@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthenticatedUser } from '@/app/api/_utils/auth';
+import { requireUser } from '@/app/api/_utils/auth';
 
 export async function GET(request: NextRequest) {
-  const user = await getAuthenticatedUser(request);
+  const { user, response } = await requireUser(request);
 
-  if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  if (response) return response;
 
   return NextResponse.json({ user });
 }

@@ -1,10 +1,12 @@
 import { useRef, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { IcLogout, IcSetting } from '@pin-plate/ui/icons';
 import * as styles from './AccountPopover.css';
 import { useMyProfile } from '@/features/profile/hooks/useMyProfile';
 import { logout } from '@/features/sign-in/api/auth';
+import { clearSessionCache } from '@/utils/auth/clearSessionCache';
 
 interface AccountPopoverProps {
   onClose: () => void;
@@ -18,6 +20,7 @@ export const AccountPopover = ({
   const [positionStyle, setPositionStyle] = useState<React.CSSProperties>({});
   const popoverRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const { data: profile, isLoading: isProfileLoading } = useMyProfile();
 
@@ -32,6 +35,7 @@ export const AccountPopover = ({
   const handleLogoutClick = async () => {
     onClose();
     await logout();
+    await clearSessionCache(queryClient);
     router.replace('/sign-in');
   };
 

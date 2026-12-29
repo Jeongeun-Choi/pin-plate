@@ -43,6 +43,9 @@ const renderForm = (
           photoPlaceSuggestions: [],
           isFindingPhotoPlaces: false,
           isUploadingPhotos: false,
+          visibility: null,
+          isPlacePublic: false,
+          visibilityError: null,
           ...formState,
         }}
         handlers={{
@@ -54,6 +57,8 @@ const renderForm = (
           handleRemovePhoto: vi.fn(),
           fetchCurrentLocation: vi.fn(),
           handlePlaceSelect,
+          setVisibility: vi.fn(),
+          setIsPlacePublic: vi.fn(),
         }}
       />
     </ToastProvider>,
@@ -71,7 +76,7 @@ describe('PostForm의 사진 기반 장소 선택', () => {
     const photoPlaces = screen.getByRole('region', {
       name: '방문한 장소 선택',
     });
-    const manualSearch = screen.getByLabelText('다른 장소 검색');
+    const manualSearch = screen.getByLabelText('다른 장소 검색 (선택)');
 
     expect(addPhoto.compareDocumentPosition(photoPlaces)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -98,7 +103,7 @@ describe('PostForm의 사진 기반 장소 선택', () => {
     expect(
       screen.queryByRole('region', { name: '방문한 장소 선택' }),
     ).toBeNull();
-    expect(screen.getByLabelText('장소 검색')).toBeInTheDocument();
+    expect(screen.getByLabelText('장소 검색 (선택)')).toBeInTheDocument();
   });
 
   it('이미 선택한 장소가 있으면 사진의 주변 장소 선택을 표시하지 않는다', () => {
@@ -113,5 +118,42 @@ describe('PostForm의 사진 기반 장소 선택', () => {
     expect(
       screen.queryByRole('region', { name: '방문한 장소 선택' }),
     ).toBeNull();
+  });
+});
+
+describe('PostForm의 일기 항목', () => {
+  it('사진, 한 줄 기록, 장소, 먹은 날, 평점, 태그, 공개 범위 순서로 묻는다', () => {
+    renderForm();
+    const fields = [
+      screen.getByRole('button', { name: '사진 추가' }),
+      screen.getByLabelText('한 줄 기록'),
+      screen.getByLabelText('장소 검색 (선택)'),
+      screen.getByLabelText('먹은 날'),
+      screen.getByText('평점 (선택)'),
+      screen.getByRole('button', { name: '+ 태그 추가' }),
+      screen.getByRole('group', { name: '공개 범위' }),
+    ];
+
+    fields.slice(1).forEach((field, index) => {
+      expect(fields[index].compareDocumentPosition(field)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+  });
+
+  it('별점을 고른 뒤에만 평점 지우기를 보여준다', () => {
+    renderForm();
+
+    expect(
+      screen.queryByRole('button', { name: '평점 지우기' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('고른 별점은 평점 지우기로 비울 수 있다', () => {
+    renderForm({ rating: 4 });
+
+    expect(
+      screen.getByRole('button', { name: '평점 지우기' }),
+    ).toBeInTheDocument();
   });
 });

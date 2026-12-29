@@ -23,10 +23,13 @@ export const ReviewCard = ({
 }: ReviewCardProps) => {
   const formattedVisitDate = formatVisitedOn(post.visited_on);
   const headingId = `visit-heading-${post.id}`;
-  const visitHeading =
-    visitNumber === null
-      ? `방문 기록 · ${formattedVisitDate}`
-      : `${visitNumber}번째 방문 · ${formattedVisitDate}`;
+  const getVisitHeading = () => {
+    if (post.place_name === null) return `먹은 날 · ${formattedVisitDate}`;
+    if (visitNumber === null) return `방문 기록 · ${formattedVisitDate}`;
+    return `${visitNumber}번째 방문 · ${formattedVisitDate}`;
+  };
+  const visibilityLabel =
+    post.visibility === 'public' ? '피드에 공유' : '나만 보기';
 
   return (
     <section
@@ -42,9 +45,12 @@ export const ReviewCard = ({
           metaSlot={
             <>
               <h3 id={headingId} className={styles.reviewCardHeading}>
-                {visitHeading}
+                {getVisitHeading()}
               </h3>
               <div className={styles.reviewMetaActions}>
+                <span className={styles.reviewVisibility}>
+                  {visibilityLabel}
+                </span>
                 <Popover>
                   <Popover.Trigger>⋮</Popover.Trigger>
                   <Popover.Menu>

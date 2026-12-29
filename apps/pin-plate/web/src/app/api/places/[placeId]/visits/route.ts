@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getAuthenticatedUser } from '@/app/api/_utils/auth';
+import { requireUser } from '@/app/api/_utils/auth';
 import type { Post } from '@/features/post/types/post';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { decodeVisitCursor, encodeVisitCursor } from './visitCursor';
@@ -24,11 +24,9 @@ const requestQuerySchema = z
   .strict();
 
 export async function GET(request: NextRequest, context: RouteContext) {
-  const user = await getAuthenticatedUser(request);
+  const { user, response } = await requireUser(request);
 
-  if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  if (response) return response;
 
   const routeParamsResult = routeParamsSchema.safeParse(await context.params);
   if (!routeParamsResult.success) {

@@ -1,11 +1,12 @@
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { getAuthenticatedUser } from '@/app/api/_utils/auth';
+import { resolveSession } from '@/app/api/_utils/auth';
 import {
   CUISINE_TYPE_MAP,
   VALID_CUISINE_IDS,
   type CuisineId,
 } from '@/features/nearby-search/constants/cuisineTypes';
+import { parseCoordinate } from '../parseCoordinate';
 import { searchNearby } from './searchNearby';
 
 const photoCoordinatesSchema = z.strictObject({
@@ -13,7 +14,7 @@ const photoCoordinatesSchema = z.strictObject({
   lng: z.number().min(-180).max(180),
 });
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   const apiKey = process.env.GOOGLE_MAPS_API_KEY;
   if (!apiKey) {
     return Response.json(
@@ -30,13 +31,13 @@ export async function GET(request: Request) {
     return Response.json({ error: 'x_and_y_required' }, { status: 400 });
   }
 
-  const lat = parseFloat(yParam);
-  const lng = parseFloat(xParam);
+  const lat = parseCoordinate(yParam, 90);
+  const lng = parseCoordinate(xParam, 180);
 
-  if (!isFinite(lat) || lat < -90 || lat > 90) {
+  if (lat === null) {
     return Response.json({ error: 'invalid_latitude' }, { status: 400 });
   }
-  if (!isFinite(lng) || lng < -180 || lng > 180) {
+  if (lng === null) {
     return Response.json({ error: 'invalid_longitude' }, { status: 400 });
   }
 
@@ -67,12 +68,15 @@ export async function GET(request: Request) {
 }
 
 const searchPhotoRecommendations = async (request: NextRequest) => {
-  try {
-    if (!(await getAuthenticatedUser(request))) {
-      return Response.json({ error: 'unauthorized' }, { status: 401 });
-    }
-  } catch {
-    return Response.json({ error: 'authentication_error' }, { status: 500 });
+  const session = await resolveSession(request);
+  if (session.status === 'unavailable') {
+    return Response.json(
+      { error: 'authentication_unavailable' },
+      { status: 503 },
+    );
+  }
+  if (session.status === 'unauthenticated') {
+    return Response.json({ error: 'unauthorized' }, { status: 401 });
   }
 
   const photoCoordinates = photoCoordinatesSchema.safeParse(
@@ -90,12 +94,17 @@ const searchPhotoRecommendations = async (request: NextRequest) => {
     );
   }
 
-  return searchNearby(request, apiKey, {
-    ...photoCoordinates.data,
-    radiusMeters: 300,
-    includedTypes: CUISINE_TYPE_MAP.all,
-    maxResultCount: 3,
-  });
+  return searchNearby(
+    request,
+    apiKey,
+    {
+      ...photoCoordinates.data,
+      radiusMeters: 300,
+      includedTypes: CUISINE_TYPE_MAP.all,
+      maxResultCount: 3,
+    },
+    session,
+  );
 };
 
 export async function POST(request: NextRequest) {

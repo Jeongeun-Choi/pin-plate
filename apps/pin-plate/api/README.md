@@ -61,14 +61,13 @@ Then run the auth smoke script in another terminal:
 pnpm --filter api smoke:auth
 ```
 
-By default, the script creates a unique `example.com` smoke email and verifies:
+By default, the script verifies the following without creating an account:
 
 - `GET /health`
-- `POST /auth/sign-up/email`
+- `POST /auth/sign-up/email` is rejected with `EMAIL_PASSWORD_SIGN_UP_DISABLED`
 
-Because local auth currently requires email verification, the default smoke run
-stops after sign-up. That proves the Worker, Better Auth handler, database, and
-sign-up route are connected without needing an inbox.
+Email sign-up still runs through Supabase Auth in the web app, so the Worker keeps
+its own sign-up closed.
 
 To test an existing verified account through sign-in, session lookup, and
 sign-out:

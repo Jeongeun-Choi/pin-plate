@@ -19,12 +19,14 @@ describe('visitDate', () => {
   });
 
   it('비어 있거나 잘못된 날짜와 미래 날짜를 구분한다', () => {
-    expect(getVisitedOnError('', '2026-09-14')).toBe('방문일을 선택해 주세요.');
+    expect(getVisitedOnError('', '2026-09-14')).toBe(
+      '먹은 날을 선택해 주세요.',
+    );
     expect(getVisitedOnError('2026-02-29', '2026-09-14')).toBe(
-      '올바른 방문일을 입력해 주세요.',
+      '올바른 날짜를 입력해 주세요.',
     );
     expect(getVisitedOnError('2026-09-15', '2026-09-14')).toBe(
-      '방문일은 오늘 이후일 수 없어요.',
+      '먹은 날은 오늘 이후일 수 없어요.',
     );
     expect(getVisitedOnError('2026-09-14', '2026-09-14')).toBeNull();
   });

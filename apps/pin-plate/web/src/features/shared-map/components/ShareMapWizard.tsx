@@ -11,7 +11,6 @@ import { useShareMapShareActions } from '../hooks/useShareMapShareActions';
 
 interface Props {
   places: PlaceWithStats[];
-  ownerId: string;
   onClose: () => void;
 }
 
@@ -25,7 +24,7 @@ const focusDialogCloseButton = () => {
   }, 0);
 };
 
-export const ShareMapWizard = ({ places, ownerId, onClose }: Props) => {
+export const ShareMapWizard = ({ places, onClose }: Props) => {
   const [currentStep, setCurrentStep] = useState<ShareMapWizardStep>('compose');
 
   const dialogState = useShareMapDialogState({ places, onClose });
@@ -34,7 +33,7 @@ export const ShareMapWizard = ({ places, ownerId, onClose }: Props) => {
     handleCreateShareMap,
     handleShareUrl,
     isCreatingSharedMap,
-  } = useShareMapShareActions({ dialogState, ownerId });
+  } = useShareMapShareActions({ dialogState });
 
   const handleSelectionStepOpen = () => {
     setCurrentStep('selection');

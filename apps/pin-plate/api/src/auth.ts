@@ -54,6 +54,8 @@ export const createAuthRuntime = ({
       database: databasePool,
       emailAndPassword: {
         enabled: true,
+        // An open sign-up lets anyone reserve another person's email and block their Google login.
+        disableSignUp: true,
         requireEmailVerification: true,
         minPasswordLength: 8,
         maxPasswordLength: 128,
@@ -98,6 +100,10 @@ export const createAuthRuntime = ({
         },
       },
       advanced: {
+        database: {
+          // App tables store uuid. The 'uuid' preset relies on a column default that our id columns lack.
+          generateId: () => crypto.randomUUID(),
+        },
         cookiePrefix: 'pin-plate',
         useSecureCookies: shouldUseSecureCookies,
         crossSubDomainCookies: {

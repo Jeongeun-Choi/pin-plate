@@ -1,4 +1,6 @@
-import { checkGooglePlacesRateLimit } from '@/app/api/_utils/rateLimit';
+import type { NextRequest } from 'next/server';
+import { consumePlaceSearchLimit } from '@/app/api/_utils/rateLimit';
+import { parseCoordinate } from './parseCoordinate';
 
 const FIELD_MASK = [
   'places.id',
@@ -10,6 +12,8 @@ const FIELD_MASK = [
   'places.googleMapsUri',
   'places.primaryTypeDisplayName',
 ].join(',');
+
+const MAX_QUERY_LENGTH = 100;
 
 interface GooglePlace {
   id: string;
@@ -37,50 +41,52 @@ const normalizePlace = (place: GooglePlace) => ({
   distance: '',
 });
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const query = searchParams.get('query');
+  const query = searchParams.get('query')?.trim() ?? '';
   const x = searchParams.get('x');
   const y = searchParams.get('y');
 
-  const emptyResponse = {
-    meta: {
-      total_count: 0,
-      pageable_count: 0,
-      is_end: true,
-      same_name: { region: [], keyword: query ?? '', selected_region: '' },
-    },
-    documents: [],
-  };
-
   if (!query) {
-    return new Response(JSON.stringify(emptyResponse), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
+    return Response.json({
+      meta: {
+        total_count: 0,
+        pageable_count: 0,
+        is_end: true,
+        same_name: { region: [], keyword: query, selected_region: '' },
+      },
+      documents: [],
     });
   }
 
-  if (!checkGooglePlacesRateLimit(request)) {
-    return Response.json({ error: 'too_many_requests' }, { status: 429 });
+  if (query.length > MAX_QUERY_LENGTH) {
+    return Response.json({ error: 'invalid_query' }, { status: 400 });
   }
 
-  try {
-    const body: Record<string, unknown> = {
-      textQuery: query,
-      languageCode: 'ko',
-      maxResultCount: 20,
-    };
+  const body: Record<string, unknown> = {
+    textQuery: query,
+    languageCode: 'ko',
+    maxResultCount: 20,
+  };
 
-    if (x && y) {
-      body.locationBias = {
-        circle: {
-          center: { latitude: parseFloat(y), longitude: parseFloat(x) },
-          radius: 2000.0,
-        },
-      };
-      body.rankPreference = 'DISTANCE';
+  if (x !== null || y !== null) {
+    const longitude = parseCoordinate(x, 180);
+    const latitude = parseCoordinate(y, 90);
+
+    if (longitude === null || latitude === null) {
+      return Response.json({ error: 'invalid_coordinates' }, { status: 400 });
     }
 
+    body.locationBias = {
+      circle: { center: { latitude, longitude }, radius: 2000.0 },
+    };
+    body.rankPreference = 'DISTANCE';
+  }
+
+  const limitedResponse = await consumePlaceSearchLimit(request);
+  if (limitedResponse) return limitedResponse;
+
+  try {
     const result = await fetch(
       'https://places.googleapis.com/v1/places:searchText',
       {
@@ -94,26 +100,23 @@ export async function GET(request: Request) {
       },
     );
 
-    const data = await result.json();
-    const places: GooglePlace[] = data.places ?? [];
-    const documents = places.map(normalizePlace);
+    if (!result.ok) {
+      return Response.json({ error: 'upstream_error' }, { status: 502 });
+    }
 
-    return new Response(
-      JSON.stringify({
-        meta: {
-          total_count: documents.length,
-          pageable_count: documents.length,
-          is_end: true,
-          same_name: { region: [], keyword: query, selected_region: '' },
-        },
-        documents,
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    );
-  } catch (error) {
-    return new Response(JSON.stringify({ error }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
+    const data: { places?: GooglePlace[] } = await result.json();
+    const documents = (data.places ?? []).map(normalizePlace);
+
+    return Response.json({
+      meta: {
+        total_count: documents.length,
+        pageable_count: documents.length,
+        is_end: true,
+        same_name: { region: [], keyword: query, selected_region: '' },
+      },
+      documents,
     });
+  } catch {
+    return Response.json({ error: 'upstream_error' }, { status: 500 });
   }
 }

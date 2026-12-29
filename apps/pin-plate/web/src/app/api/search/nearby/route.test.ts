@@ -1,15 +1,23 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { NextRequest } from 'next/server';
+import { resolveSession } from '@/app/api/_utils/auth';
 import { GET } from './route';
 
-const makeRequest = (
-  params: Record<string, string>,
-  clientIp = '203.0.113.40',
-) => {
+vi.mock('@/app/api/_utils/auth', () => ({
+  resolveSession: vi.fn(),
+}));
+
+const rpc = vi.fn();
+vi.mock('@/utils/supabase/admin', () => ({
+  createAdminClient: () => ({
+    rpc: (...args: unknown[]) => ({ abortSignal: () => rpc(...args) }),
+  }),
+}));
+
+const makeRequest = (params: Record<string, string>) => {
   const url = new URL('http://localhost/api/search/nearby');
   Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-  return new Request(url.toString(), {
-    headers: { 'x-real-ip': clientIp },
-  });
+  return new NextRequest(url);
 };
 
 const mockFetch = (options: { ok: boolean; body?: unknown }) => {
@@ -22,7 +30,16 @@ const mockFetch = (options: { ok: boolean; body?: unknown }) => {
   );
 };
 
+beforeEach(() => {
+  vi.mocked(resolveSession).mockResolvedValue({
+    status: 'authenticated',
+    user: { id: 'user-1' },
+  });
+  rpc.mockResolvedValue({ data: true, error: null });
+});
+
 afterEach(() => {
+  vi.resetAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -120,24 +137,24 @@ describe('GET /api/search/nearby', () => {
     expect(data.documents[0].place_name).toBe('테스트 식당');
   });
 
-  it('rate limits repeated nearby searches from the same client', async () => {
+  it('returns 429 without calling Google when the limit is reached', async () => {
     vi.stubEnv('GOOGLE_MAPS_API_KEY', 'test-key');
-    mockFetch({ ok: true, body: { places: [] } });
+    rpc.mockResolvedValue({ data: false, error: null });
+    mockFetch({ ok: true });
 
-    for (let requestCount = 0; requestCount < 30; requestCount += 1) {
-      const res = await GET(
-        makeRequest({ x: '127.0', y: '37.5' }, '203.0.113.41'),
-      );
-      expect(res.status).toBe(200);
-    }
-
-    const res = await GET(
-      makeRequest({ x: '127.0', y: '37.5' }, '203.0.113.41'),
-    );
-    const data = await res.json();
+    const res = await GET(makeRequest({ x: '127.0', y: '37.5' }));
 
     expect(res.status).toBe(429);
-    expect(data.error).toBe('too_many_requests');
-    expect(global.fetch).toHaveBeenCalledTimes(30);
+    expect(await res.json()).toEqual({ error: 'too_many_requests' });
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects partially numeric coordinates without consuming a limit', async () => {
+    vi.stubEnv('GOOGLE_MAPS_API_KEY', 'test-key');
+
+    const res = await GET(makeRequest({ x: '127abc', y: '37.5' }));
+
+    expect(res.status).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

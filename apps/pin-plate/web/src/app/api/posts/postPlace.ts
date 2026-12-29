@@ -3,11 +3,21 @@ import type { IncomingPostPayload } from './postRequest';
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
+export interface SubmittedPlace {
+  kakao_place_id: string;
+  place_name: string;
+  address: string;
+  lat: number;
+  lng: number;
+}
+
 interface PlaceReference {
   id: string;
   status?: string | null;
   kakao_place_id?: string | null;
 }
+
+const FOREIGN_KEY_VIOLATION = '23503';
 
 export class PostPlaceResolutionError extends Error {
   constructor(public readonly reason: 'not_found' | 'kakao_place_id_mismatch') {
@@ -15,6 +25,26 @@ export class PostPlaceResolutionError extends Error {
     this.name = 'PostPlaceResolutionError';
   }
 }
+
+export const getSubmittedPlace = ({
+  kakao_place_id,
+  place_name,
+  address,
+  lat,
+  lng,
+}: IncomingPostPayload): SubmittedPlace | null => {
+  if (
+    kakao_place_id == null ||
+    place_name == null ||
+    address == null ||
+    lat == null ||
+    lng == null
+  ) {
+    return null;
+  }
+
+  return { kakao_place_id, place_name, address, lat, lng };
+};
 
 const findPlaceByKakaoId = async (
   supabase: SupabaseServerClient,
@@ -52,20 +82,17 @@ const findOwnedPlaceById = async (
 
 const createPlaceForPost = async (
   supabase: SupabaseServerClient,
-  payload: IncomingPostPayload,
+  place: SubmittedPlace,
+  tags: string[],
   userId: string,
 ): Promise<PlaceReference> => {
   const { data, error } = await supabase
     .from('places')
     .insert({
       user_id: userId,
-      kakao_place_id: payload.kakao_place_id,
-      place_name: payload.place_name,
-      address: payload.address,
-      lat: payload.lat,
-      lng: payload.lng,
+      ...place,
       status: 'visited',
-      tags: payload.tags,
+      tags,
     })
     .select('id, status')
     .single();
@@ -77,21 +104,23 @@ const createPlaceForPost = async (
 
 export const resolvePostPlaceId = async (
   supabase: SupabaseServerClient,
-  payload: IncomingPostPayload,
+  place: SubmittedPlace,
+  submittedPlaceId: string | undefined,
+  tags: string[],
   userId: string,
 ): Promise<string> => {
-  if (payload.place_id) {
+  if (submittedPlaceId) {
     const submittedPlace = await findOwnedPlaceById(
       supabase,
       userId,
-      payload.place_id,
+      submittedPlaceId,
     );
 
     if (!submittedPlace) {
       throw new PostPlaceResolutionError('not_found');
     }
 
-    if (submittedPlace.kakao_place_id !== payload.kakao_place_id) {
+    if (submittedPlace.kakao_place_id !== place.kakao_place_id) {
       throw new PostPlaceResolutionError('kakao_place_id_mismatch');
     }
 
@@ -101,12 +130,17 @@ export const resolvePostPlaceId = async (
   const existingPlace = await findPlaceByKakaoId(
     supabase,
     userId,
-    payload.kakao_place_id,
+    place.kakao_place_id,
   );
   if (existingPlace) return existingPlace.id;
 
   try {
-    const createdPlace = await createPlaceForPost(supabase, payload, userId);
+    const createdPlace = await createPlaceForPost(
+      supabase,
+      place,
+      tags,
+      userId,
+    );
     return createdPlace.id;
   } catch (error: unknown) {
     if (
@@ -118,11 +152,38 @@ export const resolvePostPlaceId = async (
       const racedPlace = await findPlaceByKakaoId(
         supabase,
         userId,
-        payload.kakao_place_id,
+        place.kakao_place_id,
       );
       if (racedPlace) return racedPlace.id;
     }
 
     throw error;
   }
+};
+
+export const deletePlaceWithoutPosts = async (
+  supabase: SupabaseServerClient,
+  placeId: string,
+  userId: string,
+): Promise<string | null> => {
+  const { count, error: countError } = await supabase
+    .from('posts')
+    .select('id', { count: 'exact', head: true })
+    .eq('place_id', placeId)
+    .eq('user_id', userId);
+
+  if (countError) return countError.message;
+  if (count !== 0) return null;
+
+  const { error: placeDeleteError } = await supabase
+    .from('places')
+    .delete()
+    .eq('id', placeId)
+    .eq('user_id', userId)
+    .neq('status', 'wish');
+
+  // A post was saved to this place after the count, so the place stays.
+  if (placeDeleteError?.code === FOREIGN_KEY_VIOLATION) return null;
+
+  return placeDeleteError?.message ?? null;
 };

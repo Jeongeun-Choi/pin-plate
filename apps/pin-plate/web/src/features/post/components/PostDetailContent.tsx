@@ -29,7 +29,9 @@ export default function PostDetailContent({
 
         {/* Title & Rating */}
         <div className={styles.titleRow}>
-          <div className={styles.title}>{post.place_name}</div>
+          <div className={styles.title}>
+            {post.place_name ?? '장소 없는 기록'}
+          </div>
           {post.rating !== null ? (
             <div
               className={styles.ratingBadge}
@@ -44,22 +46,24 @@ export default function PostDetailContent({
         </div>
 
         {/* Address */}
-        <div className={styles.infoRow}>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-            <circle cx="12" cy="10" r="3" />
-          </svg>
-          <span>{post.address}</span>
-        </div>
+        {post.place_name !== null ? (
+          <div className={styles.infoRow}>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+              <circle cx="12" cy="10" r="3" />
+            </svg>
+            <span>{post.address}</span>
+          </div>
+        ) : null}
 
         {/* Description */}
         {post.content && (

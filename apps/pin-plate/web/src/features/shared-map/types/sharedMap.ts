@@ -39,17 +39,5 @@ export interface CreateSharedMapPayload {
   description: string;
   criteriaType: SharedMapCriteriaType;
   criteriaValue: string;
-  places: {
-    id: string;
-    kakao_place_id: string;
-    place_name: string;
-    address: string;
-    lat: number;
-    lng: number;
-    status: PlaceStatus;
-    tags: string[];
-    avg_rating: number | null;
-    first_image: string | null;
-    visit_count: number;
-  }[];
+  places: { id: string }[];
 }

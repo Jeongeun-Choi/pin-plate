@@ -2,10 +2,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { IcLogout, IcTrash, IcEdit } from '@pin-plate/ui/icons';
 import { WithdrawalModal } from './WithdrawalModal';
 import * as styles from './MyPageMenu.css';
 import { logout } from '@/features/sign-in/api/auth';
+import { clearSessionCache } from '@/utils/auth/clearSessionCache';
 
 interface MenuItem {
   label: string;
@@ -21,9 +23,11 @@ interface MyPageMenuProps {
 export const MyPageMenu = ({ className }: MyPageMenuProps) => {
   const [isWithdrawalModalOpen, setIsWithdrawalModalOpen] = useState(false);
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const handleLogout = async () => {
     await logout();
+    await clearSessionCache(queryClient);
     router.replace('/sign-in');
   };
 

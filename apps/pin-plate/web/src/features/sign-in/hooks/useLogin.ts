@@ -1,10 +1,11 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { login, loginWithGoogle, getSession, LoginParams } from '../api/auth';
 import { redirectAfterLogin } from '../lib/redirectAfterLogin';
 
 export const useLogin = () => {
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (params: LoginParams) => login(params),
@@ -15,7 +16,7 @@ export const useLogin = () => {
         } catch (e) {
           console.error('Failed to save access token to localStorage:', e);
         }
-        await redirectAfterLogin(data.session.user.id, router);
+        await redirectAfterLogin(data.session.user.id, router, queryClient);
       }
     },
   });
@@ -23,6 +24,7 @@ export const useLogin = () => {
 
 export const useGoogleLogin = () => {
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async () => {
@@ -45,7 +47,7 @@ export const useGoogleLogin = () => {
     onSuccess: async (session) => {
       if (!session) return;
 
-      await redirectAfterLogin(session.user.id, router);
+      await redirectAfterLogin(session.user.id, router, queryClient);
     },
   });
 };

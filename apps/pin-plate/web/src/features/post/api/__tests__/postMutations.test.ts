@@ -17,6 +17,8 @@ const postPayload = {
   kakao_place_id: 'kakao-1',
   user_id: 'user-1',
   tags: [],
+  visibility: 'private' as const,
+  is_place_public: false,
 };
 
 describe('post mutations', () => {

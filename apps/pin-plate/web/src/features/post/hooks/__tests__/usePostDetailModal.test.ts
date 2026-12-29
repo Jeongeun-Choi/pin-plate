@@ -26,6 +26,8 @@ function createPost(overrides?: Partial<Post>): Post {
     kakao_place_id: 'place-1',
     user_id: 'user-1',
     tags: [],
+    visibility: 'private',
+    is_place_public: false,
     created_at: '2026-01-01T00:00:00.000Z',
     ...overrides,
   };
@@ -171,5 +173,26 @@ describe('usePostDetailModal', () => {
 
     expect(mockDeletePost).toHaveBeenCalledWith(1, expect.any(Object));
     expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('장소 없는 기록은 장소 타임라인 없이 그 글만 보여준다', () => {
+    mockUsePost.mockReturnValue({
+      data: createPost({
+        place_id: null,
+        place_name: null,
+        address: null,
+        lat: null,
+        lng: null,
+        kakao_place_id: null,
+      }),
+    });
+
+    const { result } = renderHook(() => usePostDetailModal('1'));
+
+    expect(result.current.placeName).toBe('장소 없는 기록');
+    expect(result.current.hasPlace).toBe(false);
+    expect(result.current.allReviews.map((review) => review.id)).toEqual([1]);
+    expect(mockUsePostsByPlace).toHaveBeenLastCalledWith(null);
+    expect(mockUseLegacyPostsByKakaoPlace).toHaveBeenLastCalledWith(null);
   });
 });

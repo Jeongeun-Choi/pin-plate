@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthenticatedUser } from '@/app/api/_utils/auth';
+import { requireUser } from '@/app/api/_utils/auth';
 import { createAdminClient } from '@/utils/supabase/admin';
 import {
   isPlaceStatus,
@@ -9,11 +9,9 @@ import {
 } from './placeRouteUtils';
 
 export async function GET(request: NextRequest) {
-  const user = await getAuthenticatedUser(request);
+  const { user, response } = await requireUser(request);
 
-  if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  if (response) return response;
 
   const requestUrl = new URL(request.url);
   const id = requestUrl.searchParams.get('id');
@@ -66,11 +64,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const user = await getAuthenticatedUser(request);
+  const { user, response } = await requireUser(request);
 
-  if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  if (response) return response;
 
   const payload: unknown = await request.json().catch(() => null);
 
@@ -105,11 +101,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const user = await getAuthenticatedUser(request);
+  const { user, response } = await requireUser(request);
 
-  if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  if (response) return response;
 
   const payload: unknown = await request.json().catch(() => null);
 
@@ -141,11 +135,9 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const user = await getAuthenticatedUser(request);
+  const { user, response } = await requireUser(request);
 
-  if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  if (response) return response;
 
   const placeId = new URL(request.url).searchParams.get('id');
 

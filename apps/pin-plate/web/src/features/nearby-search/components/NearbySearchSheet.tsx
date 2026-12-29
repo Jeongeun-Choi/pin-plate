@@ -13,6 +13,10 @@ import { DISTANCE_OPTIONS } from '../constants/distanceOptions';
 import { CUISINE_OPTIONS } from '../constants/cuisineOptions';
 import type { CuisineId } from '../constants/cuisineTypes';
 import { useNearbySearch } from '../hooks/useNearbySearch';
+import {
+  SEARCH_RATE_LIMIT_MESSAGE,
+  SearchRateLimitError,
+} from '@/features/map/api/searchRateLimit';
 import * as s from './NearbySearchSheet.css';
 
 interface Props {
@@ -25,7 +29,7 @@ export const NearbySearchSheet = ({ onClose }: Props) => {
   const setCurrentLocation = useSetAtom(currentLocationAtom);
 
   const [isEmpty, setIsEmpty] = useState(false);
-  const [isError, setIsError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const { fetchLocation } = useCurrentLocation();
   const { mutateAsync, isPending } = useNearbySearch();
@@ -53,7 +57,7 @@ export const NearbySearchSheet = ({ onClose }: Props) => {
 
   const handleSearch = async () => {
     setIsEmpty(false);
-    setIsError(false);
+    setErrorMessage(null);
 
     try {
       const location = await fetchLocation();
@@ -69,13 +73,12 @@ export const NearbySearchSheet = ({ onClose }: Props) => {
       } else {
         onClose();
       }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : '';
-      if (message === 'location_required') {
-        setIsError(true);
-      } else {
-        setIsError(true);
-      }
+    } catch (error) {
+      setErrorMessage(
+        error instanceof SearchRateLimitError
+          ? `${SEARCH_RATE_LIMIT_MESSAGE.title}. ${SEARCH_RATE_LIMIT_MESSAGE.description}`
+          : '위치 정보가 필요하거나 검색에 실패했습니다. 다시 시도해주세요.',
+      );
     }
   };
 
@@ -158,9 +161,9 @@ export const NearbySearchSheet = ({ onClose }: Props) => {
                 주변에 결과가 없습니다. 반경을 늘려보세요.
               </p>
             )}
-            {isError && (
+            {errorMessage && (
               <p className={s.errorMessage} role="alert">
-                위치 정보가 필요하거나 검색에 실패했습니다. 다시 시도해주세요.
+                {errorMessage}
               </p>
             )}
           </div>

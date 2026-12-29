@@ -21,6 +21,8 @@ const createPost = (overrides: Partial<Post> = {}): Post => ({
   kakao_place_id: 'place-1',
   user_id: 'user-1',
   tags: [],
+  visibility: 'private',
+  is_place_public: false,
   created_at: '2020-01-01T12:34:56.000Z',
   ...overrides,
 });
@@ -42,5 +44,24 @@ describe('PostDetailContent', () => {
     render(<PostDetailContent post={createPost()} />);
 
     expect(screen.queryByText(/2020/)).not.toBeInTheDocument();
+  });
+
+  it('장소 없는 기록은 기본 제목을 보여주고 주소를 숨긴다', () => {
+    const { container } = render(
+      <PostDetailContent
+        post={createPost({
+          place_id: null,
+          place_name: null,
+          address: null,
+          lat: null,
+          lng: null,
+          kakao_place_id: null,
+        })}
+      />,
+    );
+
+    expect(screen.getByText('장소 없는 기록')).toBeInTheDocument();
+    expect(screen.queryByText('서울시 강남구')).not.toBeInTheDocument();
+    expect(container.querySelector('svg')).toBeNull();
   });
 });
